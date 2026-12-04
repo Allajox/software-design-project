@@ -2,7 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { AuthService } from '../../../core/services/auth.service';
+import { AuthService, ServidorSinPermisosError } from '../../../core/services/auth.service';
 import { rutaInicial } from '../../../core/config/permisos.config';
 
 /**
@@ -54,14 +54,18 @@ export class LoginComponent {
         const propia = !!destino && destino.startsWith('/') && !destino.startsWith('//');
         this.router.navigateByUrl(propia ? destino : rutaInicial(sesion.usuario.permisos));
       },
-      error: (err: HttpErrorResponse) => {
+      error: (err: unknown) => {
         this.error.set(this.traducirError(err));
         this.cargando.set(false);
       },
     });
   }
 
-  private traducirError(err: HttpErrorResponse): string {
+  private traducirError(err: unknown): string {
+    if (err instanceof ServidorSinPermisosError) {
+      return 'El servidor es de una versión anterior y no informa qué puede hacer su cuenta. Reconstruya y reinicie el backend (docker compose up --build).';
+    }
+    if (!(err instanceof HttpErrorResponse)) return 'Ocurrió un error inesperado. Intente más tarde.';
     if (err.status === 401) return 'Correo o contraseña incorrectos.';
     if (err.status === 403) return 'Su cuenta está desactivada. Comuníquese con una persona administradora.';
     if (err.status === 0) return 'No hay conexión con el servidor. Intente de nuevo.';

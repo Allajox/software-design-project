@@ -1,11 +1,22 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, tap } from 'rxjs';
+import { Observable, map, tap } from 'rxjs';
 import { API_CONFIG } from '../config/api.config';
 import { Permiso } from '../config/permisos.config';
 import { LoginRequest, LoginResponse } from '../models/auth.models';
 
 const STORAGE_KEY = 'sivcr_session';
+
+/**
+ * El servidor respondió el login sin la lista de permisos: es una versión anterior del backend (hay que reconstruirlo y
+ * reiniciarlo). Se rechaza el login en vez de abrir una sesión en la que ninguna pantalla se podría usar.
+ */
+export class ServidorSinPermisosError extends Error {
+  constructor() {
+    super('El servidor no entregó los permisos de la cuenta.');
+    this.name = 'ServidorSinPermisosError';
+  }
+}
 
 /**
  * La sesión de la persona. Todo lo que sabe de ella lo entrega el servidor al iniciar sesión (POST /api/auth/login): quién
@@ -24,7 +35,13 @@ export class AuthService {
   login(credenciales: LoginRequest): Observable<LoginResponse> {
     return this.http
       .post<LoginResponse>(`${API_CONFIG.baseUrl}/auth/login`, credenciales)
-      .pipe(tap((respuesta) => this.guardarSesion(respuesta)));
+      .pipe(
+        map((respuesta) => {
+          if (!Array.isArray(respuesta?.usuario?.permisos)) throw new ServidorSinPermisosError();
+          return respuesta;
+        }),
+        tap((respuesta) => this.guardarSesion(respuesta)),
+      );
   }
 
   /**

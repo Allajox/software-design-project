@@ -5,7 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { API_CONFIG } from '../config/api.config';
 import { PERMISOS } from '../config/permisos.config';
 import { LoginResponse } from '../models/auth.models';
-import { AuthService } from './auth.service';
+import { AuthService, ServidorSinPermisosError } from './auth.service';
 
 const sesion = (permisos: string[] = [PERMISOS.publicoVer, PERMISOS.dashboardVer], id = 1): LoginResponse => ({
   token: 'token-de-prueba-' + id,
@@ -60,6 +60,16 @@ describe('AuthService', () => {
     const guardado = localStorage.getItem('sivcr_session') ?? '';
     expect(guardado).toContain('token-de-prueba-1');
     expect(guardado).not.toContain('Clave1234');
+  });
+
+  it('un servidor que responde sin la lista de permisos (versión anterior) no abre sesión', async () => {
+    const promesa = firstValueFrom(auth.login({ correo: 'ana@sivcr.go.cr', contrasena: 'Clave1234' })).catch((e) => e);
+    http.expectOne(`${API_CONFIG.baseUrl}/auth/login`).flush({
+      token: 't', usuario: { id: 1, nombre: 'Ana', correo: 'ana@sivcr.go.cr', rol: 'ADMIN' },
+    });
+    expect(await promesa).toBeInstanceOf(ServidorSinPermisosError);
+    expect(auth.estaAutenticado()).toBe(false);
+    expect(localStorage.getItem('sivcr_session')).toBeNull();
   });
 
   it('un login rechazado no abre sesión', async () => {
