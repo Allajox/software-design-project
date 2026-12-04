@@ -87,6 +87,7 @@ class AuthFlowIT {
                 .andExpect(jsonPath("$.usuario.correo").value("luis.it@sivcr.test"))
                 .andExpect(jsonPath("$.usuario.rolNombre").value("Analista de Tránsito"))
                 // el cliente recibe permisos, no el rol: el analista ve el dashboard pero no carga datos
+                .andExpect(jsonPath("$.usuario.permisos", hasItem("menu.ver")))
                 .andExpect(jsonPath("$.usuario.permisos", hasItem("dashboard.ver")))
                 .andExpect(jsonPath("$.usuario.permisos", not(hasItem("ingesta.cargar"))))
                 .andExpect(jsonPath("$.usuario.rol").doesNotExist());

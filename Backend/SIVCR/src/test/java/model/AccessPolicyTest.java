@@ -42,7 +42,7 @@ class AccessPolicyTest {
     void elAnalistaAnalizaPeroNoCargaDatosNiAdministra() {
         Set<Permission> p = AccessPolicy.permisosDe(UserRole.ANALISTA);
 
-        assertTrue(p.containsAll(Set.of(Permission.DASHBOARD_VER, Permission.REGISTROS_VER, Permission.CONSULTAS_USAR,
+        assertTrue(p.containsAll(Set.of(Permission.MENU_VER, Permission.DASHBOARD_VER, Permission.REGISTROS_VER, Permission.CONSULTAS_USAR,
                 Permission.CONFIG_VER)));
         assertFalse(p.contains(Permission.INGESTA_CARGAR));
         assertFalse(p.contains(Permission.CONFIG_EDITAR));
@@ -50,8 +50,17 @@ class AccessPolicyTest {
     }
 
     @Test
-    void elConsultorSoloVeLaVistaPublica() {
+    void elConsultorSoloVeLaVistaPublicaYNoEntraAlMenu() {
         assertEquals(Set.of(Permission.PUBLICO_VER), AccessPolicy.permisosDe(UserRole.CONSULTOR));
+    }
+
+    @Test
+    void entrarAlMenuNoDaAccesoAPantallaAlguna() {
+        // menu.ver es solo de interfaz: ningún otro permiso depende de él ni él abre una pantalla
+        assertEquals("menu.ver", Permission.MENU_VER.codigo());
+        assertTrue(AccessPolicy.permisosDe(UserRole.ADMIN).contains(Permission.MENU_VER));
+        assertTrue(AccessPolicy.permisosDe(UserRole.ANALISTA).contains(Permission.MENU_VER));
+        assertFalse(AccessPolicy.permisosDe(UserRole.CONSULTOR).contains(Permission.MENU_VER));
     }
 
     @Test

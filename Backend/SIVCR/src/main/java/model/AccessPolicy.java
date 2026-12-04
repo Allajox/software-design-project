@@ -33,11 +33,12 @@ public final class AccessPolicy {
     static {
         ROLES.put(UserRole.ADMIN, new Definicion("ADMIN", "Administrador",
                 "Gestiona cuentas, roles y la configuración del ISS, carga datos y entra a todas las pantallas del sistema.",
-                false, EnumSet.allOf(Permission.class)));
+                false, EnumSet.of(Permission.MENU_VER, Permission.INGESTA_CARGAR, Permission.CONFIG_VER, Permission.CONFIG_EDITAR,
+                        Permission.USUARIOS_ADMINISTRAR)));
         ROLES.put(UserRole.ANALISTA, new Definicion("ANALISTA_TRANSITO", "Analista de Tránsito",
                 "Analiza siniestros con el dashboard, el explorador de registros y el historial de consultas. "
                         + "No carga datos ni gestiona cuentas.",
-                false, EnumSet.of(Permission.PUBLICO_VER, Permission.DASHBOARD_VER, Permission.REGISTROS_VER,
+                false, EnumSet.of(Permission.MENU_VER, Permission.PUBLICO_VER, Permission.DASHBOARD_VER, Permission.REGISTROS_VER,
                         Permission.CONSULTAS_USAR, Permission.ANALISIS_VER, Permission.CONFIG_VER)));
         ROLES.put(UserRole.CONSULTOR, new Definicion("CONSULTOR_PUBLICO", "Consultor Público",
                 "Solo ve la vista pública: totales nacionales de siniestros, sin filtros ni datos de personas.",
