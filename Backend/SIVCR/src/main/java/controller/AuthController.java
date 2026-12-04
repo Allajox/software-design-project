@@ -1,6 +1,7 @@
 package controller;
 
-import enums.UserRole;
+import enums.Permission;
+import model.AccessPolicy;
 import model.User;
 import model.dto.AuthResponse;
 import model.dto.LoginRequest;
@@ -37,7 +38,8 @@ public class AuthController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CACHE_CONTROL, "no-store") // la respuesta lleva una credencial
                 .body(new AuthResponse(sesion.token(),
-                        new AuthResponse.Usuario(u.id(), u.name(), u.email(), rolParaElCliente(u.rol()))));
+                        new AuthResponse.Usuario(u.id(), u.name(), u.email(), AccessPolicy.nombreDe(u.rol()),
+                                AccessPolicy.permisosDe(u.rol()).stream().map(Permission::codigo).sorted().toList())));
     }
 
     /** Cierra la sesión del token con que se llama (las credenciales de la petición son ese token). */
@@ -47,14 +49,5 @@ public class AuthController {
         if (autenticacion.getCredentials() instanceof String token) {
             auth.logout(token);
         }
-    }
-
-    /** Nombres de rol del frontend; en la base de datos son ADMIN, ANALISTA y CONSULTOR. */
-    static String rolParaElCliente(UserRole rol) {
-        return switch (rol) {
-            case ADMIN -> "ADMIN";
-            case ANALISTA -> "ANALISTA_TRANSITO";
-            case CONSULTOR -> "CONSULTOR_PUBLICO";
-        };
     }
 }

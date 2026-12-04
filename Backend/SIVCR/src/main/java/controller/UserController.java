@@ -1,8 +1,10 @@
 package controller;
 
+import enums.Permission;
 import enums.UserRole;
 import java.util.List;
-import java.util.Locale;
+import model.AccessPolicy;
+import model.AccessPolicy.RoleInfo;
 import model.SivcrException;
 import model.SivcrException.Tipo;
 import model.UserAccount;
@@ -22,13 +24,12 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Gestión de usuarios (HU 29), solo para ADMIN. Solo recibe, delega en UserManager y responde; las reglas están en el
- * manager. Los roles viajan con los nombres del cliente (ADMIN, ANALISTA_TRANSITO, CONSULTOR_PUBLICO), los mismos del
- * login. No hay DELETE: las cuentas se desactivan, porque cargas, consultas e historial las referencian.
+ * Gestión de usuarios (HU 29), exige el permiso usuarios.administrar. Solo recibe, delega en UserManager y responde; las reglas están en el
+ * manager. El rol viaja como un identificador opaco que el cliente obtiene de GET /api/users/roles. No hay DELETE: las cuentas se desactivan, porque cargas, consultas e historial las referencian.
  */
 @RestController
 @RequestMapping("/api/users")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAuthority('" + Permission.Codes.USUARIOS_ADMINISTRAR + "')")
 public class UserController {
 
     private final UserManager usuarios;
@@ -37,6 +38,12 @@ public class UserController {
     public UserController(UserManager usuarios, CurrentUser actual) {
         this.usuarios = usuarios;
         this.actual = actual;
+    }
+
+    /** Los roles que se pueden asignar (identificador, nombre, descripción y cuál se propone por defecto). */
+    @GetMapping("/roles")
+    public List<RoleInfo> roles() {
+        return AccessPolicy.roles();
     }
 
     /** Todas las cuentas, activas o no, por nombre. */
@@ -68,21 +75,14 @@ public class UserController {
         return aVista(usuarios.cambiarEstado(id, cuerpo.activo(), actual.get().id()));
     }
 
-    /** Del nombre del cliente (ADMIN, ANALISTA_TRANSITO, CONSULTOR_PUBLICO) al rol del sistema. */
+    /** Del identificador que manda el cliente al rol del sistema. */
     static UserRole rol(String delCliente) {
-        if (delCliente != null) {
-            for (UserRole rol : UserRole.values()) {
-                if (AuthController.rolParaElCliente(rol).equals(delCliente.trim().toUpperCase(Locale.ROOT))) {
-                    return rol;
-                }
-            }
-        }
-        throw new SivcrException(Tipo.SOLICITUD_INVALIDA,
-            "Rol no válido. Use ADMIN, ANALISTA_TRANSITO o CONSULTOR_PUBLICO.");
+        return AccessPolicy.rolDeId(delCliente).orElseThrow(() -> new SivcrException(Tipo.SOLICITUD_INVALIDA,
+            "Rol no válido. Elija uno de la lista de roles."));
     }
 
     private static UserView aVista(UserAccount cuenta) {
-        return new UserView(cuenta.id(), cuenta.nombre(), cuenta.correo(), AuthController.rolParaElCliente(cuenta.rol()),
-            cuenta.activo(), cuenta.creadoEn().toString());
+        return new UserView(cuenta.id(), cuenta.nombre(), cuenta.correo(), AccessPolicy.idDe(cuenta.rol()),
+            AccessPolicy.nombreDe(cuenta.rol()), cuenta.activo(), cuenta.creadoEn().toString());
     }
 }

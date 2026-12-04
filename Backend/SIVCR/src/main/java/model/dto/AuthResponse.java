@@ -1,12 +1,14 @@
 package model.dto;
 
+import java.util.List;
+
 /**
- * Respuesta del login con la forma que espera el frontend (core/models/auth.models.ts):
- * {token, usuario: {id, nombre, correo, rol}}. El rol va con los nombres del cliente (ADMIN, ANALISTA_TRANSITO,
- * CONSULTOR_PUBLICO); en la base de datos son ADMIN, ANALISTA y CONSULTOR.
+ * Respuesta del login: {token, usuario: {id, nombre, correo, rolNombre, permisos}}. El cliente no recibe el rol como
+ * dato con el que decidir nada: rolNombre es solo un texto para mostrar y permisos es la lista de códigos (ver
+ * enums.Permission) que activan las pantallas y acciones de esa cuenta.
  */
 public record AuthResponse(String token, Usuario usuario) {
 
-    public record Usuario(long id, String nombre, String correo, String rol) {
+    public record Usuario(long id, String nombre, String correo, String rolNombre, List<String> permisos) {
     }
 }
