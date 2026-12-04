@@ -32,56 +32,66 @@ public final class AccessPolicy {
 
     static {
         ROLES.put(UserRole.ADMIN, new Definicion("ADMIN", "Administrador",
-                "Gestiona cuentas, roles y la configuración del ISS, carga datos y entra a todas las pantallas del sistema.",
-                false, EnumSet.of(Permission.MENU_VER, Permission.INGESTA_CARGAR, Permission.CONFIG_VER, Permission.CONFIG_EDITAR,
+                "Gestiona cuentas, roles y la configuración del ISS, carga datos y "
+                        + "entra a todas las pantallas del sistema.",
+                false, EnumSet.of(Permission.MENU_VER, Permission.INGESTA_CARGAR, 
+                        Permission.CONFIG_VER, Permission.CONFIG_EDITAR,
                         Permission.USUARIOS_ADMINISTRAR)));
         ROLES.put(UserRole.ANALISTA, new Definicion("ANALISTA_TRANSITO", "Analista de Tránsito",
-                "Analiza siniestros con el dashboard, el explorador de registros y el historial de consultas. "
-                        + "No carga datos ni gestiona cuentas.",
-                false, EnumSet.of(Permission.MENU_VER, Permission.PUBLICO_VER, Permission.DASHBOARD_VER, Permission.REGISTROS_VER,
+                "Analiza siniestros con el dashboard, el explorador de registros y "
+                        + "el historial de consultas. No carga datos ni gestiona cuentas.",
+                false, EnumSet.of(Permission.MENU_VER, Permission.PUBLICO_VER, 
+                        Permission.DASHBOARD_VER, Permission.REGISTROS_VER,
                         Permission.CONSULTAS_USAR, Permission.ANALISIS_VER, Permission.CONFIG_VER)));
         ROLES.put(UserRole.CONSULTOR, new Definicion("CONSULTOR_PUBLICO", "Consultor Público",
-                "Solo ve la vista pública: totales nacionales de siniestros, sin filtros ni datos de personas.",
-                true, EnumSet.of(Permission.PUBLICO_VER)));
+                "Solo ve la vista pública: totales nacionales de siniestros, sin filtros "
+                        + "ni datos de personas.",
+                true, EnumSet.of(Permission.MENU_VER, Permission.PUBLICO_VER, 
+                        Permission.DASHBOARD_VER)));
     }
 
     private AccessPolicy() {
     }
 
-    /** Los permisos que da el rol (una copia: quien la reciba no puede cambiar la política). */
+    /* Los permisos que da el rol (una copia: quien la reciba no puede cambiar la política). */
     public static Set<Permission> permisosDe(UserRole rol) {
         return EnumSet.copyOf(definicion(rol).permisos());
     }
 
-    /** El identificador del rol para la API. */
+    /* El identificador del rol para la API. */
     public static String idDe(UserRole rol) {
         return definicion(rol).id();
     }
 
-    /** El nombre del rol para mostrar. */
+    /* El nombre del rol para mostrar. */
     public static String nombreDe(UserRole rol) {
         return definicion(rol).nombre();
     }
 
-    /** Los roles que se pueden asignar, con el que se propone por defecto (el de menos permisos) marcado. */
+    /* Los roles que se pueden asignar, con el que se propone por defecto 
+      (el de menos permisos) marcado. */
     public static List<RoleInfo> roles() {
         return Arrays.stream(UserRole.values()).map(AccessPolicy::definicion)
-                .map(d -> new RoleInfo(d.id(), d.nombre(), d.descripcion(), d.porDefecto())).toList();
+                .map(d -> new RoleInfo(d.id(), d.nombre(), d.descripcion(), 
+                        d.porDefecto())).toList();
     }
 
-    /** El rol que corresponde a un identificador de la API (sin importar mayúsculas ni espacios); vacío si no existe. */
+    /* El rol que corresponde a un identificador de la API (sin importar 
+     mayúsculas ni espacios); vacío si no existe. */
     public static Optional<UserRole> rolDeId(String id) {
         if (id == null) {
             return Optional.empty();
         }
         String buscado = id.trim().toUpperCase(Locale.ROOT);
-        return Arrays.stream(UserRole.values()).filter(r -> definicion(r).id().equals(buscado)).findFirst();
+        return Arrays.stream(UserRole.values()).filter(r -> definicion(r)
+                .id().equals(buscado)).findFirst();
     }
 
     private static Definicion definicion(UserRole rol) {
         Definicion d = ROLES.get(rol);
         if (d == null) {
-            // un rol nuevo en UserRole sin definir aquí: que falle fuerte al arrancar las pruebas, no con permisos vacíos
+            /* un rol nuevo en UserRole sin definir aquí: que falle fuerte al arrancar 
+            las pruebas, no con permisos vacíos*/
             throw new IllegalStateException("El rol " + rol + " no está definido en AccessPolicy.");
         }
         return d;
