@@ -37,7 +37,7 @@ const COLOR_SEVERIDAD: Record<string, string> = {
   selector: 'app-registros-api',
   imports: [PaginadorComponent, IconComponent, DialogoGuardarConsultaApiComponent, RouterLink],
   templateUrl: './registros-api.component.html',
-  styleUrls: ['../registros/registros.component.scss', './registros-api.component.scss'],
+  styleUrl: './registros-api.component.scss',
 })
 export class RegistrosApiComponent implements OnInit {
   private readonly api = inject(RegistrosApiService);

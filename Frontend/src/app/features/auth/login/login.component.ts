@@ -3,12 +3,11 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AuthService } from '../../../core/services/auth.service';
-import { API_CONFIG } from '../../../core/config/api.config';
-import { rutaInicial } from '../../../core/config/roles.config';
+import { rutaInicial } from '../../../core/config/permisos.config';
 
 /**
- * Inicio de sesión (Figma): «Ingresar» entra con correo y contraseña (POST /api/auth/login) y cada rol llega a su pantalla
- * inicial; «Ingresar sin Credenciales» abre la vista pública (/publico), que no necesita sesión.
+ * Inicio de sesión (Figma): «Ingresar» entra con correo y contraseña (POST /api/auth/login) y cada cuenta llega a su pantalla
+ * inicial según sus permisos; «Ingresar sin Credenciales» abre la vista pública (/publico), que no necesita sesión.
  */
 @Component({
   selector: 'app-login',
@@ -25,7 +24,6 @@ export class LoginComponent {
   readonly cargando = signal(false);
   readonly error = signal<string | null>(null);
   readonly mostrarClave = signal(false);
-  readonly modoDemo = API_CONFIG.useMock;
 
   readonly form = this.fb.nonNullable.group({
     correo: ['', [Validators.required, Validators.email]],
@@ -54,7 +52,7 @@ export class LoginComponent {
         const destino = this.route.snapshot.queryParamMap.get('returnUrl');
         // returnUrl solo si es una ruta propia (empieza con una sola «/»): nunca una dirección de otro sitio
         const propia = !!destino && destino.startsWith('/') && !destino.startsWith('//');
-        this.router.navigateByUrl(propia ? destino : rutaInicial(sesion.usuario.rol));
+        this.router.navigateByUrl(propia ? destino : rutaInicial(sesion.usuario.permisos));
       },
       error: (err: HttpErrorResponse) => {
         this.error.set(this.traducirError(err));

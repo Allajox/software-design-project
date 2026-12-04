@@ -1,5 +1,4 @@
 import { Injectable, inject } from '@angular/core';
-import { ROL_ETIQUETA } from '../models/auth.models';
 import { Siniestro } from '../models/siniestro.models';
 import { descargar } from '../../shared/utils/descarga';
 import { AuthService } from './auth.service';
@@ -121,6 +120,6 @@ export class ExportacionService {
 
   private quienGenera(): string {
     const u = this.auth.usuario();
-    return u ? `${u.nombre} (${ROL_ETIQUETA[u.rol]})` : 'Usuario no identificado';
+    return u ? `${u.nombre} (${u.rolNombre})` : 'Usuario no identificado';
   }
 }

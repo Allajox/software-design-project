@@ -47,7 +47,7 @@ function aVista(id: number, titulo: string, subtitulo: string, criterios: Criter
   selector: 'app-historial-api',
   imports: [IconComponent, RouterLink, DialogoGuardarConsultaApiComponent],
   templateUrl: './historial-api.component.html',
-  styleUrls: ['../historial/historial.component.scss', './historial-api.component.scss'],
+  styleUrl: './historial-api.component.scss',
 })
 export class HistorialApiComponent implements OnInit {
   private readonly api = inject(ConsultasApiService);
