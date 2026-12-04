@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
-import model.ConcreteFilterCriteriaBuilder;
+import model.FilterCriteriaCreator;
 import model.FilterCriteria;
 import model.FilterRepository;
 import model.FiltroInvalidoException;
@@ -87,36 +87,36 @@ public class FilterManager {
         return filtros.listar(usuarioId);
     }
 
-    // Cada llamada usa su propio builder: FilterManager es único para toda la aplicación y varios usuarios
-    // pueden filtrar a la vez; un builder compartido mezclaría sus criterios.
+    // Cada llamada usa su propio creator: FilterManager es único para toda la aplicación y varios usuarios
+    // pueden filtrar a la vez; un creator compartido mezclaría sus criterios.
     public FilterCriteria nuevoFiltro(Province provincia, String canton, String distrito,
                                       String ruta, Integer anio, Integer mes, Day diaSemana, TimeSlot franja,
                                       VehycleType tipoVehiculo, Severity severidad, Climate clima,
                                       RoadStatus calzada, Integer edadMin, Integer edadMax, Gender genero) {
-        ConcreteFilterCriteriaBuilder builder = new ConcreteFilterCriteriaBuilder();
-        builder.setProvincia(provincia);
-        builder.setCanton(canton);
-        builder.setDistrito(distrito);
-        builder.setRuta(ruta);
-        builder.setAnio(anio);
-        builder.setMes(mes);
-        builder.setDia(diaSemana);
-        builder.setFranja(franja);
-        builder.setVehiculo(tipoVehiculo);
-        builder.setSeveridad(severidad);
-        builder.setClima(clima);
-        builder.setCalzada(calzada);
-        builder.setEdad(edadMin, edadMax);
-        builder.setGenero(genero);
-        builder.build();
+        FilterCriteriaCreator creator = new FilterCriteriaCreator();
+        creator.setProvincia(provincia);
+        creator.setCanton(canton);
+        creator.setDistrito(distrito);
+        creator.setRuta(ruta);
+        creator.setAnio(anio);
+        creator.setMes(mes);
+        creator.setDia(diaSemana);
+        creator.setFranja(franja);
+        creator.setVehiculo(tipoVehiculo);
+        creator.setSeveridad(severidad);
+        creator.setClima(clima);
+        creator.setCalzada(calzada);
+        creator.setEdad(edadMin, edadMax);
+        creator.setGenero(genero);
+        creator.build();
 
-        return builder.getResult();
+        return creator.getResult();
     }
 
     public FilterCriteria restablecer() {
-        ConcreteFilterCriteriaBuilder builder = new ConcreteFilterCriteriaBuilder();
-        builder.reset();
-        return builder.getResult();
+        FilterCriteriaCreator creator = new FilterCriteriaCreator();
+        creator.reset();
+        return creator.getResult();
     }
 
     private static void validarParaSiniestros(FilterCriteria c) {
