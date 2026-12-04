@@ -3,16 +3,16 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { API_CONFIG } from '../config/api.config';
-import { LoginResponse, RolUsuario } from '../models/auth.models';
+import { PERMISOS } from '../config/permisos.config';
+import { LoginResponse } from '../models/auth.models';
 import { AuthService } from './auth.service';
 
-const sesion = (rol: RolUsuario = 'ADMIN', id = 1): LoginResponse => ({
+const sesion = (permisos: string[] = [PERMISOS.publicoVer, PERMISOS.dashboardVer], id = 1): LoginResponse => ({
   token: 'token-de-prueba-' + id,
-  usuario: { id, nombre: 'Ana Admin', correo: 'ana@sivcr.go.cr', rol },
+  usuario: { id, nombre: 'Ana Admin', correo: 'ana@sivcr.go.cr', rolNombre: 'Cuenta de prueba', permisos },
 });
 
-describe('AuthService con el servidor real (useMock = false)', () => {
-  const useMockOriginal = API_CONFIG.useMock;
+describe('AuthService', () => {
   let http: HttpTestingController;
   let auth: AuthService;
   const login = async (s = sesion()) => {
@@ -22,7 +22,6 @@ describe('AuthService con el servidor real (useMock = false)', () => {
   };
 
   beforeEach(() => {
-    API_CONFIG.useMock = false;
     localStorage.clear();
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
@@ -30,7 +29,6 @@ describe('AuthService con el servidor real (useMock = false)', () => {
   });
   afterEach(() => {
     http.verify();
-    API_CONFIG.useMock = useMockOriginal;
     localStorage.clear();
   });
 
@@ -39,14 +37,22 @@ describe('AuthService con el servidor real (useMock = false)', () => {
     const r = http.expectOne(`${API_CONFIG.baseUrl}/auth/login`);
     expect(r.request.method).toBe('POST');
     expect(r.request.body).toEqual({ correo: 'ana@sivcr.go.cr', contrasena: 'Clave1234' });
-    r.flush(sesion('ANALISTA_TRANSITO', 2));
+    r.flush(sesion([PERMISOS.publicoVer, PERMISOS.dashboardVer], 2));
     await promesa;
 
     expect(auth.estaAutenticado()).toBe(true);
     expect(auth.token()).toBe('token-de-prueba-2');
-    expect(auth.usuario()?.rol).toBe('ANALISTA_TRANSITO');
-    expect(auth.tieneRol(['ANALISTA_TRANSITO'])).toBe(true);
-    expect(auth.tieneRol(['ADMIN'])).toBe(false);
+    expect(auth.usuario()?.rolNombre).toBe('Cuenta de prueba');
+  });
+
+  it('solo se puede preguntar por permisos: tiene los que entregó el servidor y ningún otro', async () => {
+    await login(sesion([PERMISOS.publicoVer, PERMISOS.dashboardVer]));
+    expect(auth.tiene(PERMISOS.dashboardVer)).toBe(true);
+    expect(auth.tiene(PERMISOS.usuariosAdministrar)).toBe(false);
+  });
+
+  it('sin sesión no tiene ningún permiso', () => {
+    expect(auth.tiene(PERMISOS.publicoVer)).toBe(false);
   });
 
   it('nunca guarda la contraseña: solo el token y el usuario', async () => {
@@ -94,27 +100,40 @@ describe('AuthService con el servidor real (useMock = false)', () => {
     http.expectNone(`${API_CONFIG.baseUrl}/auth/logout`);
   });
 
-  it('al editar la propia cuenta, la sesión muestra el nombre y el correo nuevos (y conserva token y rol)', async () => {
+  it('al editar la propia cuenta, la sesión muestra el nombre y el correo nuevos (y conserva token y permisos)', async () => {
     await login();
-    auth.actualizarIdentidad({ id: 1, nombre: 'Ana Gómez', correo: 'ana.gomez@sivcr.go.cr', rol: 'ADMIN' });
+    auth.actualizarIdentidad({ id: 1, nombre: 'Ana Gómez', correo: 'ana.gomez@sivcr.go.cr' });
     expect(auth.usuario()?.nombre).toBe('Ana Gómez');
     expect(auth.usuario()?.correo).toBe('ana.gomez@sivcr.go.cr');
     expect(auth.token()).toBe('token-de-prueba-1');
+    expect(auth.tiene(PERMISOS.dashboardVer)).toBe(true);
     expect(JSON.parse(localStorage.getItem('sivcr_session')!).usuario.nombre).toBe('Ana Gómez');
   });
 
   it('editar la cuenta de otra persona no toca la sesión', async () => {
     await login();
-    auth.actualizarIdentidad({ id: 7, nombre: 'Otra Persona', correo: 'otra@sivcr.go.cr', rol: 'CONSULTOR_PUBLICO' });
+    auth.actualizarIdentidad({ id: 7, nombre: 'Otra Persona', correo: 'otra@sivcr.go.cr' });
     expect(auth.usuario()?.nombre).toBe('Ana Admin');
   });
 
   it('una sesión guardada de antes se recupera al arrancar', () => {
-    localStorage.setItem('sivcr_session', JSON.stringify(sesion('CONSULTOR_PUBLICO', 3)));
+    localStorage.setItem('sivcr_session', JSON.stringify(sesion([PERMISOS.publicoVer], 3)));
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     const otro = TestBed.inject(AuthService);
-    expect(otro.usuario()?.rol).toBe('CONSULTOR_PUBLICO');
+    expect(otro.usuario()?.rolNombre).toBe('Cuenta de prueba');
     expect(otro.token()).toBe('token-de-prueba-3');
+    expect(otro.tiene(PERMISOS.publicoVer)).toBe(true);
+  });
+
+  it('una sesión guardada con la forma de una versión anterior (con rol y sin permisos) se descarta', () => {
+    localStorage.setItem('sivcr_session', JSON.stringify({
+      token: 'viejo', usuario: { id: 1, nombre: 'Ana', correo: 'ana@sivcr.go.cr', rol: 'ADMIN' },
+    }));
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const otro = TestBed.inject(AuthService);
+    expect(otro.estaAutenticado()).toBe(false);
+    expect(localStorage.getItem('sivcr_session')).toBeNull();
   });
 });

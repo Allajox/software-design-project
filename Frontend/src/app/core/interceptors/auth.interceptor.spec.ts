@@ -8,7 +8,6 @@ import { AuthService } from '../services/auth.service';
 import { authInterceptor } from './auth.interceptor';
 
 describe('authInterceptor', () => {
-  const useMockOriginal = API_CONFIG.useMock;
   let http: HttpTestingController;
   let cliente: HttpClient;
   let auth: AuthService;
@@ -17,13 +16,12 @@ describe('authInterceptor', () => {
   const iniciarSesion = async () => {
     const promesa = firstValueFrom(auth.login({ correo: 'ana@sivcr.go.cr', contrasena: 'Clave1234' }));
     http.expectOne(`${API_CONFIG.baseUrl}/auth/login`).flush({
-      token: 'tok-123', usuario: { id: 1, nombre: 'Ana', correo: 'ana@sivcr.go.cr', rol: 'ADMIN' },
+      token: 'tok-123', usuario: { id: 1, nombre: 'Ana', correo: 'ana@sivcr.go.cr', rolNombre: 'Cuenta de prueba', permisos: ['dashboard.ver'] },
     });
     await promesa;
   };
 
   beforeEach(() => {
-    API_CONFIG.useMock = false;
     localStorage.clear();
     TestBed.configureTestingModule({
       providers: [provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(), provideRouter([])],
@@ -35,7 +33,6 @@ describe('authInterceptor', () => {
   });
   afterEach(() => {
     http.verify();
-    API_CONFIG.useMock = useMockOriginal;
     localStorage.clear();
   });
 
