@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
+import model.AccessPolicy;
 import model.managers.AuthManager;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -74,7 +75,7 @@ public class SecurityConfig {
 
     /**
      * Convierte "Authorization: Bearer <token>" en el usuario autenticado: el principal es el User (con su id de app_user)
-     * y la autoridad es ROLE_<rol>. Un token ausente o inválido NO rechaza la petición aquí: la deja anónima y es la regla
+     * y las autoridades son los permisos de su rol (AccessPolicy), nunca el rol mismo. Un token ausente o inválido NO rechaza la petición aquí: la deja anónima y es la regla
      * de la cadena (authenticated()) la que responde 401. No es un @Component a propósito: así Spring Boot no lo
      * registra además como filtro suelto del servlet.
      */
@@ -96,7 +97,8 @@ public class SecurityConfig {
                 String token = cabecera.substring(PREFIJO.length()).strip();
                 auth.usuarioDe(token).ifPresent(u -> SecurityContextHolder.getContext().setAuthentication(
                         new UsernamePasswordAuthenticationToken(u, token,
-                                List.of(new SimpleGrantedAuthority("ROLE_" + u.rol())))));
+                                AccessPolicy.permisosDe(u.rol()).stream()
+                                        .map(p -> new SimpleGrantedAuthority(p.codigo())).toList())));
             }
             chain.doFilter(request, response);
         }

@@ -1,5 +1,6 @@
 package controller;
 
+import enums.Permission;
 import model.dto.ConfigDto;
 import model.managers.ConfigManager;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -11,12 +12,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Configuración global del sistema (HU 30): pesos del ISS y condiciones adversas. Solo recibe, delega en ConfigManager
- * y responde. Ver la configuración es de ADMIN y ANALISTA (para interpretar el ISS); cambiarla es solo de ADMIN. Esa
+ * y responde. Ver la configuración exige el permiso config.ver (para interpretar el ISS); cambiarla, config.editar. Esa
  * regla se verifica aquí, en el servidor: ocultar el botón en la pantalla no alcanza.
  */
 @RestController
 @RequestMapping("/api/config")
-@PreAuthorize("hasAnyRole('ADMIN', 'ANALISTA')")
+@PreAuthorize("hasAuthority('" + Permission.Codes.CONFIG_VER + "')")
 public class ConfigController {
 
     private final ConfigManager configuracion;
@@ -39,7 +40,7 @@ public class ConfigController {
      * siguiente consulta.
      */
     @PutMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('" + Permission.Codes.CONFIG_EDITAR + "')")
     public ConfigDto actualizar(@RequestBody ConfigDto cuerpo) {
         return configuracion.actualizar(cuerpo, usuarios.get().id());
     }

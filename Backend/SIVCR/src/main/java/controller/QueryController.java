@@ -1,5 +1,6 @@
 package controller;
 
+import enums.Permission;
 import java.util.List;
 import model.FilterCriteria;
 import model.QueryHistory;
@@ -20,11 +21,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Consultas guardadas (HU 22) e historial de consultas (HU 23) del usuario autenticado: cada usuario solo ve
- * y usa lo suyo. Los roles se verifican aquí, en el servidor (supuesto: ADMIN y ANALISTA).
+ * y usa lo suyo. El permiso (consultas.usar) se verifica aquí, en el servidor.
  */
 @RestController
 @RequestMapping("/api/queries")
-@PreAuthorize("hasAnyRole('ADMIN', 'ANALISTA')")
+@PreAuthorize("hasAuthority('" + Permission.Codes.CONSULTAS_USAR + "')")
 public class QueryController {
     private final FilterManager filterManager;
     private final HistoryManager historyManager;
