@@ -4,20 +4,19 @@ import { MENU } from './menu.config';
 import { SeccionMenu, UbicacionActual } from './menu.models';
 
 /**
- * Decide qué ve cada rol en el menú. No sabe nada de la vista (HTML/CSS):
+ * Decide qué ve cada cuenta en el menú, según sus permisos. No sabe nada de la vista (HTML/CSS):
  * solo entrega datos, igual que AuthService.
  */
 @Injectable({ providedIn: 'root' })
 export class MenuService {
   private readonly auth = inject(AuthService);
 
-  /** Secciones con solo los ítems permitidos para el rol actual (las vacías se omiten). */
+  /** Secciones con solo los ítems permitidos para la cuenta actual (las vacías se omiten). */
   readonly secciones = computed<SeccionMenu[]>(() => {
-    const rol = this.auth.usuario()?.rol;
-    if (!rol) return [];
+    if (!this.auth.usuario()) return [];
 
     return MENU
-      .map((seccion) => ({ ...seccion, items: seccion.items.filter((i) => i.roles.includes(rol)) }))
+      .map((seccion) => ({ ...seccion, items: seccion.items.filter((i) => this.auth.tiene(i.permiso)) }))
       .filter((seccion) => seccion.items.length > 0);
   });
 

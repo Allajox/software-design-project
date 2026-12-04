@@ -4,7 +4,6 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { filter, map } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { ConsultasService } from '../../core/services/consultas.service';
-import { ROL_ETIQUETA } from '../../core/models/auth.models';
 import { IconComponent } from '../../shared/icon/icon.component';
 import { AvisosComponent } from '../../shared/ui/avisos.component';
 import { MenuService } from '../menu.service';
@@ -29,11 +28,6 @@ export class MainLayoutComponent {
   readonly colapsado = signal(false);
   /** true = menú desplegado como cajón (solo móvil) */
   readonly movilAbierto = signal(false);
-
-  readonly etiquetaRol = computed(() => {
-    const u = this.usuario();
-    return u ? ROL_ETIQUETA[u.rol] : '';
-  });
 
   readonly iniciales = computed(() => {
     const nombre = this.usuario()?.nombre ?? '';
