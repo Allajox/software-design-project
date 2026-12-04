@@ -5,27 +5,23 @@ import {
 } from '../../core/api/configuracion-api';
 import { ConfiguracionApiService } from '../../core/api/configuracion-api.service';
 import { UsuariosApiService } from '../../core/api/usuarios-api.service';
-import { TODOS_LOS_ROLES } from '../../core/config/roles.config';
-import { ROL_ETIQUETA, RolUsuario } from '../../core/models/auth.models';
 import { AuthService } from '../../core/services/auth.service';
 import { AvisosService } from '../../core/services/avisos.service';
-import { enteroAleatorio } from '../../core/usuarios/credenciales';
 import {
-  FILTRO_CUENTAS_VACIO, LARGO_MAX_CLAVE, LARGO_MAX_CORREO, LARGO_MAX_NOMBRE, filtrarCuentas, generarContrasena,
-  motivoNoDesactivar, ordenarCuentas,
+  FILTRO_CUENTAS_VACIO, LARGO_MAX_CLAVE, LARGO_MAX_CORREO, LARGO_MAX_NOMBRE, enteroAleatorio, filtrarCuentas,
+  generarContrasena, ordenarCuentas,
 } from '../../core/usuarios/usuarios';
 import { CuentaPublica, ErroresFormularioUsuario, FiltroCuentas, FiltroEstado } from '../../core/usuarios/usuarios.models';
 import { IconComponent } from '../../shared/icon/icon.component';
 import { ModalComponent } from '../../shared/ui/modal.component';
 import { fmtEntero, fmtFecha } from '../../shared/utils/formato';
-import { CuentaGuardada, DialogoUsuarioComponent, GuardadorCuenta } from '../usuarios/dialogo-usuario.component';
+import { CuentaGuardada, DialogoUsuarioComponent, GuardadorCuenta } from './dialogo-usuario.component';
 
 interface FilaCuenta extends CuentaPublica {
   iniciales: string;
-  rolEtiqueta: string;
   alta: string;
   esActual: boolean;
-  /** Por qué NO se puede desactivar (null = se puede) */
+  /** Por qué NO se puede desactivar desde aquí (null = se puede). Las demás reglas las aplica el servidor. */
   motivoDesactivar: string | null;
 }
 
@@ -40,15 +36,16 @@ const iniciales = (nombre: string): string =>
   nombre.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
 
 /**
- * Usuarios y Configuración (HU 29, 30 y 31; solo ADMIN). Sigue el Figma: tres columnas, cada una con su botón de guardar.
+ * Usuarios y Configuración (HU 29, 30 y 31; para quien tenga el permiso de administrar usuarios). Sigue el Figma: tres columnas, cada una con su botón de guardar.
  *  - Crear Usuario: nombre, correo, contraseña y rol (POST /api/users);
  *  - Peso del ISS: W1 fallecidos, W2 heridos graves y W3 heridos leves (PUT /api/config);
  *  - Condiciones Adversas: qué clima y qué calzada cuentan como adversos (PUT /api/config).
  * Debajo va la lista de cuentas para editarlas, activarlas y desactivarlas (HU 31).
  * El PUT /api/config reemplaza la configuración completa; por eso cada botón envía lo que tiene guardado la otra columna
  * (los cambios sin guardar de la otra columna no viajan) y, mientras uno guarda, el otro espera.
- * El servidor es quien manda: verifica el rol en cada petición y repite todas las validaciones; lo que se revisa aquí
- * solo ahorra el viaje y deja el aviso junto al campo.
+ * El servidor es quien manda: verifica el permiso en cada petición, conoce los roles y aplica sus reglas (por ejemplo,
+ * que siempre quede una persona administradora); lo que se revisa aquí solo ahorra el viaje y deja el aviso junto al
+ * campo. Esta pantalla no sabe qué roles existen: los toma de GET /api/users/roles.
  */
 @Component({
   selector: 'app-usuarios-api',
@@ -63,8 +60,6 @@ export class UsuariosApiComponent implements OnInit {
   protected readonly configApi = inject(ConfiguracionApiService);
 
   protected readonly fmtEntero = fmtEntero;
-  protected readonly roles = TODOS_LOS_ROLES;
-  protected readonly etiqueta = ROL_ETIQUETA;
   protected readonly pesos = PESOS;
 
   // ---------- Configuración del ISS ----------
@@ -104,8 +99,8 @@ export class UsuariosApiComponent implements OnInit {
   protected readonly nuevoNombre = signal('');
   protected readonly nuevoCorreo = signal('');
   protected readonly nuevaClave = signal('');
-  /** Sin permisos de más: quien no se elija otro rol queda como consultor público */
-  protected readonly nuevoRol = signal<RolUsuario>('CONSULTOR_PUBLICO');
+  /** Sin permisos de más: el servidor propone el rol de menos permisos (`porDefecto`) y ese queda si no se elige otro */
+  protected readonly nuevoRol = signal('');
   protected readonly verClave = signal(false);
   protected readonly erroresNuevo = signal<ErroresFormularioUsuario>({});
   protected readonly errorNuevo = signal<string | null>(null);
@@ -128,10 +123,9 @@ export class UsuariosApiComponent implements OnInit {
     return ordenarCuentas(filtrarCuentas(todas, this.filtro())).map((c) => ({
       ...c,
       iniciales: iniciales(c.nombre),
-      rolEtiqueta: ROL_ETIQUETA[c.rol],
       alta: fmtFecha(c.creadoEn),
       esActual: c.id === actual,
-      motivoDesactivar: c.activo ? motivoNoDesactivar(c.id, todas, actual) : null,
+      motivoDesactivar: c.activo && c.id === actual ? 'No puede desactivar su propia cuenta.' : null,
     }));
   });
 
@@ -141,11 +135,17 @@ export class UsuariosApiComponent implements OnInit {
 
   /** Se lo entrega al formulario de cuenta: crear (sin id) o editar (con id) en el servidor */
   protected readonly guardador: GuardadorCuenta = (datos, id) =>
-    id === undefined ? this.cuentasApi.crear(datos) : this.cuentasApi.actualizar(id, datos, this.idActual());
+    id === undefined ? this.cuentasApi.crear(datos) : this.cuentasApi.actualizar(id, datos);
 
   ngOnInit(): void {
     void this.cargarConfig();
-    void this.cuentasApi.cargar();
+    void this.cargarCuentas();
+  }
+
+  /** Trae roles y cuentas; con los roles ya a mano, la cuenta nueva queda con el rol que propone el servidor */
+  private async cargarCuentas(): Promise<void> {
+    await this.cuentasApi.cargar();
+    if (!this.nuevoRol()) this.nuevoRol.set(this.cuentasApi.rolPorDefecto());
   }
 
   // ===== Configuración =====
@@ -253,7 +253,7 @@ export class UsuariosApiComponent implements OnInit {
     this.nuevoNombre.set('');
     this.nuevoCorreo.set('');
     this.nuevaClave.set('');
-    this.nuevoRol.set('CONSULTOR_PUBLICO');
+    this.nuevoRol.set(this.cuentasApi.rolPorDefecto());
     this.verClave.set(false);
     this.erroresNuevo.set({});
     this.errorNuevo.set(null);
@@ -266,7 +266,7 @@ export class UsuariosApiComponent implements OnInit {
     this.filtro.update((f) => ({ ...f, texto }));
   }
   protected cambiarRol(valor: string): void {
-    this.filtro.update((f) => ({ ...f, rol: valor as RolUsuario | '' }));
+    this.filtro.update((f) => ({ ...f, rol: valor }));
   }
   protected cambiarEstado(valor: string): void {
     this.filtro.update((f) => ({ ...f, estado: valor as FiltroEstado }));
@@ -285,7 +285,7 @@ export class UsuariosApiComponent implements OnInit {
   protected alGuardar({ cuenta }: CuentaGuardada): void {
     this.dialogoAbierto.set(false);
     // Si se editó la propia cuenta, la sesión debe mostrar el nombre o correo nuevos
-    this.auth.actualizarIdentidad({ id: cuenta.id, nombre: cuenta.nombre, correo: cuenta.correo, rol: cuenta.rol });
+    this.auth.actualizarIdentidad({ id: cuenta.id, nombre: cuenta.nombre, correo: cuenta.correo });
     this.avisos.exito(`Cambios en la cuenta de ${cuenta.nombre} guardados.`);
   }
 

@@ -1,14 +1,11 @@
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { TODOS_LOS_ROLES } from '../../core/config/roles.config';
-import { ROL_DESCRIPCION, ROL_ETIQUETA, RolUsuario } from '../../core/models/auth.models';
+import { ResultadoGuardadoApi } from '../../core/api/usuarios-api';
 import { AvisosService } from '../../core/services/avisos.service';
-import { ResultadoGuardado, UsuariosService } from '../../core/services/usuarios.service';
-import { enteroAleatorio } from '../../core/usuarios/credenciales';
 import {
-  LARGO_MAX_CLAVE, LARGO_MAX_CORREO, LARGO_MAX_NOMBRE, generarContrasena, motivoNoCambiarRol, requisitosContrasena,
+  LARGO_MAX_CLAVE, LARGO_MAX_CORREO, LARGO_MAX_NOMBRE, enteroAleatorio, generarContrasena, requisitosContrasena,
 } from '../../core/usuarios/usuarios';
 import {
-  CampoFormularioUsuario, CuentaPublica, DatosFormularioUsuario, ErroresFormularioUsuario,
+  CampoFormularioUsuario, CuentaPublica, DatosFormularioUsuario, ErroresFormularioUsuario, RolOpcion,
 } from '../../core/usuarios/usuarios.models';
 import { IconComponent } from '../../shared/icon/icon.component';
 import { ModalComponent } from '../../shared/ui/modal.component';
@@ -18,17 +15,14 @@ export interface CuentaGuardada {
   creada: boolean;
 }
 
-/**
- * Quién guarda la cuenta. Sin él, el diálogo usa las cuentas de demostración del navegador (UsuariosService); con el
- * servidor real, la pantalla pasa uno que llama a la API (`idEditando` indefinido = cuenta nueva).
- */
-export type GuardadorCuenta = (datos: DatosFormularioUsuario, idEditando: number | undefined) => Promise<ResultadoGuardado>;
+/** Quién guarda la cuenta: la pantalla pasa uno que llama a la API (`idEditando` indefinido = cuenta nueva). */
+export type GuardadorCuenta = (datos: DatosFormularioUsuario, idEditando: number | undefined) => Promise<ResultadoGuardadoApi>;
 
 let contador = 0;
 
 /**
- * Formulario para crear una cuenta o editar una existente. Valida con las funciones puras de
- * `core/usuarios` (a través de UsuariosService) y deja los errores junto a cada campo.
+ * Formulario para crear una cuenta o editar una existente. Los roles que ofrece son los que entrega el servidor; el
+ * diálogo no sabe cuáles son. Deja los errores junto a cada campo.
  */
 @Component({
   selector: 'app-dialogo-usuario',
@@ -66,12 +60,12 @@ let contador = 0;
 
         <fieldset class="roles" [attr.aria-describedby]="motivoRol() ? id('rol-nota') : null">
           <legend>Rol</legend>
-          @for (r of roles; track r) {
-            <label class="rol-opcion" [class.activa]="rol() === r" [class.bloqueada]="rolBloqueado() && r !== rolOriginal()">
-              <input type="radio" [name]="id('rol')" [value]="r" [checked]="rol() === r"
-                     [disabled]="rolBloqueado() && r !== rolOriginal()" (change)="rol.set(r)" />
-              <span class="rol-nombre">{{ etiqueta[r] }}</span>
-              <span class="rol-desc">{{ descripcion[r] }}</span>
+          @for (r of roles(); track r.id) {
+            <label class="rol-opcion" [class.activa]="rol() === r.id" [class.bloqueada]="rolBloqueado() && r.id !== rolOriginal()">
+              <input type="radio" [name]="id('rol')" [value]="r.id" [checked]="rol() === r.id"
+                     [disabled]="rolBloqueado() && r.id !== rolOriginal()" (change)="rol.set(r.id)" />
+              <span class="rol-nombre">{{ r.nombre }}</span>
+              <span class="rol-desc">{{ r.descripcion }}</span>
             </label>
           }
         </fieldset>
@@ -176,33 +170,29 @@ let contador = 0;
   `,
 })
 export class DialogoUsuarioComponent {
-  private readonly servicio = inject(UsuariosService);
   private readonly avisos = inject(AvisosService);
   private readonly prefijo = `usuario-${++contador}`;
 
   readonly abierto = input(false);
   /** La cuenta que se edita; null para crear una nueva */
   readonly cuenta = input<CuentaPublica | null>(null);
-  /** Quien está usando la pantalla (para las reglas «nadie cambia su propio rol») */
+  /** Quien está usando la pantalla (nadie cambia su propio rol) */
   readonly idActual = input<number | undefined>(undefined);
-  /** Las cuentas que existen (para la regla del último administrador); sin ellas se usan las de demostración */
-  readonly cuentas = input<readonly CuentaPublica[] | null>(null);
-  /** Quién guarda; sin él se usa la demostración (ver GuardadorCuenta) */
-  readonly guardador = input<GuardadorCuenta | null>(null);
+  /** Los roles que se pueden asignar, tal como los entrega el servidor */
+  readonly roles = input<readonly RolOpcion[]>([]);
+  /** Quién guarda la cuenta */
+  readonly guardador = input.required<GuardadorCuenta>();
 
   readonly guardado = output<CuentaGuardada>();
   readonly cerrar = output<void>();
 
-  protected readonly roles = TODOS_LOS_ROLES;
-  protected readonly etiqueta = ROL_ETIQUETA;
-  protected readonly descripcion = ROL_DESCRIPCION;
   protected readonly largoNombre = LARGO_MAX_NOMBRE;
   protected readonly largoCorreo = LARGO_MAX_CORREO;
   protected readonly largoClave = LARGO_MAX_CLAVE;
 
   protected readonly nombre = signal('');
   protected readonly correo = signal('');
-  protected readonly rol = signal<RolUsuario>('CONSULTOR_PUBLICO');
+  protected readonly rol = signal('');
   protected readonly contrasena = signal('');
   protected readonly verClave = signal(false);
   protected readonly guardando = signal(false);
@@ -213,11 +203,15 @@ export class DialogoUsuarioComponent {
   protected readonly rolOriginal = computed(() => this.cuenta()?.rol);
   protected readonly requisitos = computed(() => requisitosContrasena(this.contrasena()));
 
-  /** Por qué no se puede cambiar el rol de esta cuenta (es ella misma, o es la única administradora) */
+  /**
+   * Por qué no se puede cambiar el rol de esta cuenta: es la de quien usa la pantalla. Las demás reglas (por ejemplo,
+   * que siempre quede una persona administradora) las aplica el servidor y su motivo se muestra al guardar.
+   */
   protected readonly motivoRol = computed(() => {
     const c = this.cuenta();
-    if (!c || c.rol !== 'ADMIN') return null;
-    return motivoNoCambiarRol(c.id, 'ANALISTA_TRANSITO', this.cuentas() ?? this.servicio.cuentas(), this.idActual());
+    return c && c.id === this.idActual()
+      ? 'No puede cambiar su propio rol. Pídaselo a otra persona administradora.'
+      : null;
   });
   protected readonly rolBloqueado = computed(() => this.motivoRol() !== null);
 
@@ -229,7 +223,7 @@ export class DialogoUsuarioComponent {
       untracked(() => {
         this.nombre.set(c?.nombre ?? '');
         this.correo.set(c?.correo ?? '');
-        this.rol.set(c?.rol ?? 'CONSULTOR_PUBLICO');
+        this.rol.set(c?.rol ?? this.roles().find((r) => r.porDefecto)?.id ?? this.roles()[0]?.id ?? '');
         this.contrasena.set('');
         this.verClave.set(false);
         this.errores.set({});
@@ -273,12 +267,7 @@ export class DialogoUsuarioComponent {
     const datos = { nombre: this.nombre(), correo: this.correo(), rol: this.rol(), contrasena: this.contrasena() };
     const cuenta = this.cuenta();
     this.guardando.set(true);
-    const guardar = this.guardador();
-    const r = guardar
-      ? await guardar(datos, cuenta?.id)
-      : cuenta
-        ? await this.servicio.actualizar(cuenta.id, datos, this.idActual())
-        : await this.servicio.crear(datos);
+    const r = await this.guardador()(datos, cuenta?.id);
     this.guardando.set(false);
 
     if (!r.ok) {

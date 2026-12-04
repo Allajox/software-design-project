@@ -4,14 +4,20 @@ import { TestBed } from '@angular/core/testing';
 import { API_CONFIG } from '../config/api.config';
 import { ConfiguracionApi } from './configuracion-api';
 import { ConfiguracionApiService } from './configuracion-api.service';
-import { UsuarioApi } from './usuarios-api';
+import { RolApi, UsuarioApi } from './usuarios-api';
 import { UsuariosApiService } from './usuarios-api.service';
 
+const ROLES: RolApi[] = [
+  { id: 'ADMIN', nombre: 'Administrador', descripcion: 'Todo.', porDefecto: false },
+  { id: 'ANALISTA_TRANSITO', nombre: 'Analista de Tránsito', descripcion: 'Analiza.', porDefecto: false },
+  { id: 'CONSULTOR_PUBLICO', nombre: 'Consultor Público', descripcion: 'Solo la vista pública.', porDefecto: true },
+];
 const unaCuenta = (sobre: Partial<UsuarioApi> = {}): UsuarioApi => ({
-  id: 1, nombre: 'Ana Admin', correo: 'ana@sivcr.go.cr', rol: 'ADMIN', activo: true, creadoEn: '2026-11-01T08:00:00Z', ...sobre,
+  id: 1, nombre: 'Ana Admin', correo: 'ana@sivcr.go.cr', rol: 'ADMIN', rolNombre: 'Administrador', activo: true,
+  creadoEn: '2026-11-01T08:00:00Z', ...sobre,
 });
-const datos = (sobre: Partial<{ nombre: string; correo: string; rol: 'ADMIN' | 'ANALISTA_TRANSITO' | 'CONSULTOR_PUBLICO'; contrasena: string }> = {}) => ({
-  nombre: 'Luis Pérez', correo: 'luis@sivcr.go.cr', rol: 'ANALISTA_TRANSITO' as const, contrasena: 'Clave1234', ...sobre,
+const datos = (sobre: Partial<{ nombre: string; correo: string; rol: string; contrasena: string }> = {}) => ({
+  nombre: 'Luis Pérez', correo: 'luis@sivcr.go.cr', rol: 'ANALISTA_TRANSITO', contrasena: 'Clave1234', ...sobre,
 });
 /** Deja pasar las promesas (las peticiones se esperan con firstValueFrom) */
 const turno = () => new Promise((r) => setTimeout(r));
@@ -26,7 +32,11 @@ describe('UsuariosApiService (/api/users)', () => {
     http = TestBed.inject(HttpTestingController);
     servicio = TestBed.inject(UsuariosApiService);
     const carga = servicio.cargar();
-    http.expectOne(url).flush([unaCuenta(), unaCuenta({ id: 2, nombre: 'Carla Consulta', correo: 'carla@sivcr.go.cr', rol: 'CONSULTOR_PUBLICO' })]);
+    http.expectOne(`${url}/roles`).flush(ROLES);
+    http.expectOne(url).flush([
+      unaCuenta(),
+      unaCuenta({ id: 2, nombre: 'Carla Consulta', correo: 'carla@sivcr.go.cr', rol: 'CONSULTOR_PUBLICO', rolNombre: 'Consultor Público' }),
+    ]);
     await carga;
   });
   afterEach(() => http.verify());
@@ -34,12 +44,22 @@ describe('UsuariosApiService (/api/users)', () => {
   it('carga la lista con GET y la deja en la señal, lista para mostrar', () => {
     expect(servicio.listo()).toBe(true);
     expect(servicio.cuentas().map((c) => c.correo)).toEqual(['ana@sivcr.go.cr', 'carla@sivcr.go.cr']);
-    expect(servicio.resumen().activasPorRol.ADMIN).toBe(1);
+    expect(servicio.resumen().activasPorRol).toEqual([
+      { id: 'ADMIN', nombre: 'Administrador', activas: 1 },
+      { id: 'ANALISTA_TRANSITO', nombre: 'Analista de Tránsito', activas: 0 },
+      { id: 'CONSULTOR_PUBLICO', nombre: 'Consultor Público', activas: 1 },
+    ]);
+  });
+
+  it('los roles que se pueden asignar vienen del servidor, y el que se propone es el que él marca por defecto', () => {
+    expect(servicio.roles().map((x) => x.id)).toEqual(['ADMIN', 'ANALISTA_TRANSITO', 'CONSULTOR_PUBLICO']);
+    expect(servicio.rolPorDefecto()).toBe('CONSULTOR_PUBLICO');
   });
 
   it('si no se puede leer la lista, guarda la frase de error y no inventa cuentas', async () => {
     const otro = TestBed.inject(UsuariosApiService);
     const recarga = otro.cargar();
+    http.expectOne(`${url}/roles`).flush({ mensaje: 'x' }, { status: 403, statusText: 'Forbidden' });
     http.expectOne(url).flush({ mensaje: 'x' }, { status: 403, statusText: 'Forbidden' });
     await recarga;
     expect(otro.error()).toContain('no tiene permiso');
@@ -52,7 +72,7 @@ describe('UsuariosApiService (/api/users)', () => {
     const r = http.expectOne(url);
     expect(r.request.method).toBe('POST');
     expect(r.request.body).toEqual({ nombre: 'Luis Pérez', correo: 'luis@sivcr.go.cr', rol: 'ANALISTA_TRANSITO', contrasena: 'Clave1234' });
-    r.flush(unaCuenta({ id: 3, nombre: 'Luis Pérez', correo: 'luis@sivcr.go.cr', rol: 'ANALISTA_TRANSITO' }), { status: 201, statusText: 'Created' });
+    r.flush(unaCuenta({ id: 3, nombre: 'Luis Pérez', correo: 'luis@sivcr.go.cr', rol: 'ANALISTA_TRANSITO', rolNombre: 'Analista de Tránsito' }), { status: 201, statusText: 'Created' });
     const res = await promesa;
     expect(res.ok).toBe(true);
     expect(servicio.cuentas().map((c) => c.id)).toEqual([1, 2, 3]);
@@ -76,24 +96,28 @@ describe('UsuariosApiService (/api/users)', () => {
   });
 
   it('edita con PUT /users/{id} y reemplaza la cuenta; una contraseña vacía viaja vacía', async () => {
-    const promesa = servicio.actualizar(2, datos({ nombre: 'Carla Consultora', correo: 'carla@sivcr.go.cr', rol: 'CONSULTOR_PUBLICO', contrasena: '' }), 1);
+    const promesa = servicio.actualizar(2, datos({ nombre: 'Carla Consultora', correo: 'carla@sivcr.go.cr', rol: 'CONSULTOR_PUBLICO', contrasena: '' }));
     const r = http.expectOne(`${url}/2`);
     expect(r.request.method).toBe('PUT');
     expect(r.request.body.contrasena).toBe('');
-    r.flush(unaCuenta({ id: 2, nombre: 'Carla Consultora', correo: 'carla@sivcr.go.cr', rol: 'CONSULTOR_PUBLICO' }));
+    r.flush(unaCuenta({ id: 2, nombre: 'Carla Consultora', correo: 'carla@sivcr.go.cr', rol: 'CONSULTOR_PUBLICO', rolNombre: 'Consultor Público' }));
     expect((await promesa).ok).toBe(true);
     expect(servicio.cuentaPorId(2)?.nombre).toBe('Carla Consultora');
     expect(servicio.cuentas()).toHaveLength(2);
   });
 
-  it('nadie cambia su propio rol: se avisa sin llamar al servidor', async () => {
-    const r = await servicio.actualizar(1, datos({ nombre: 'Ana Admin', correo: 'ana@sivcr.go.cr', rol: 'ANALISTA_TRANSITO', contrasena: '' }), 1);
-    expect(r).toMatchObject({ ok: false, errores: { rol: expect.stringContaining('propio rol') } });
-    http.expectNone(`${url}/1`);
+  it('las reglas de roles las decide el servidor: si rechaza un cambio, el motivo llega como mensaje general', async () => {
+    const promesa = servicio.actualizar(1, datos({ nombre: 'Ana Admin', correo: 'ana@sivcr.go.cr', rol: 'ANALISTA_TRANSITO', contrasena: '' }));
+    http.expectOne(`${url}/1`).flush(
+      { mensaje: 'No puede cambiar su propio rol. Pídaselo a otra persona administradora.' },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    expect(await promesa).toEqual({ ok: false, errores: {}, general: 'No puede cambiar su propio rol. Pídaselo a otra persona administradora.' });
+    expect(servicio.cuentaPorId(1)?.rol).toBe('ADMIN');
   });
 
   it('editar una cuenta que ya no está en la lista pide actualizarla', async () => {
-    const r = await servicio.actualizar(99, datos(), 1);
+    const r = await servicio.actualizar(99, datos());
     expect(r).toMatchObject({ ok: false, general: expect.stringContaining('ya no existe') });
     http.expectNone(`${url}/99`);
   });
@@ -103,7 +127,7 @@ describe('UsuariosApiService (/api/users)', () => {
     const r = http.expectOne(`${url}/2/active`);
     expect(r.request.method).toBe('PUT');
     expect(r.request.body).toEqual({ activo: false });
-    r.flush(unaCuenta({ id: 2, rol: 'CONSULTOR_PUBLICO', activo: false }));
+    r.flush(unaCuenta({ id: 2, rol: 'CONSULTOR_PUBLICO', rolNombre: 'Consultor Público', activo: false }));
     expect((await promesa).ok).toBe(true);
     expect(servicio.cuentaPorId(2)?.activo).toBe(false);
     expect(servicio.resumen().desactivadas).toBe(1);

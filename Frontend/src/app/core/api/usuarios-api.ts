@@ -1,7 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { RolUsuario } from '../models/auth.models';
 import { normalizarCorreo, normalizarNombre } from '../usuarios/usuarios';
-import { CuentaPublica, DatosFormularioUsuario, ErroresFormularioUsuario } from '../usuarios/usuarios.models';
+import { CuentaPublica, DatosFormularioUsuario, ErroresFormularioUsuario, RolOpcion } from '../usuarios/usuarios.models';
 import { mensajeDeError } from './errores-api';
 
 /** Cuenta tal como la entrega GET /api/users (nunca trae contraseña ni hash). El servidor no registra el último acceso. */
@@ -9,17 +8,23 @@ export interface UsuarioApi {
   id: number;
   nombre: string;
   correo: string;
-  rol: RolUsuario;
+  /** Identificador opaco del rol (uno de los que entrega GET /api/users/roles) */
+  rol: string;
+  /** Nombre del rol para mostrar */
+  rolNombre: string;
   activo: boolean;
   /** ISO-8601 */
   creadoEn: string;
 }
 
+/** Un rol de GET /api/users/roles */
+export type RolApi = RolOpcion;
+
 /** Cuerpo de POST /api/users y PUT /api/users/{id}. Al editar, una contraseña vacía significa «dejar la actual». */
 export interface UsuarioPeticionApi {
   nombre: string;
   correo: string;
-  rol: RolUsuario;
+  rol: string;
   contrasena: string;
 }
 
@@ -28,15 +33,14 @@ export type ResultadoGuardadoApi =
   | { ok: true; cuenta: CuentaPublica }
   | { ok: false; errores: ErroresFormularioUsuario; general?: string };
 
-/** La pantalla y el diálogo trabajan con CuentaPublica (la misma forma de la versión de demostración). */
 export const aCuentaPublica = (u: UsuarioApi): CuentaPublica => ({
   id: u.id,
   nombre: u.nombre,
   correo: u.correo,
   rol: u.rol,
+  rolNombre: u.rolNombre,
   activo: u.activo,
   creadoEn: u.creadoEn,
-  ultimoAcceso: null,
 });
 
 /** Nombre y correo ya normalizados (sin espacios de más, correo en minúsculas), tal como los guarda el servidor. */

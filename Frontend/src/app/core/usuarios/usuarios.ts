@@ -1,14 +1,11 @@
-import { RolUsuario } from '../models/auth.models';
-import { TODOS_LOS_ROLES } from '../config/roles.config';
-import { esHashValido } from './credenciales';
 import {
-  AlmacenUsuarios, CuentaPublica, CuentaUsuario, DatosFormularioUsuario, ErroresFormularioUsuario, FiltroCuentas,
+  CuentaPublica, DatosFormularioUsuario, ErroresFormularioUsuario, FiltroCuentas, RolOpcion,
 } from './usuarios.models';
 
 /*
- * Reglas de negocio de la gestión de cuentas (RF-9), SIN Angular ni navegador:
- * validar datos, proteger al último administrador, filtrar, resumir y limpiar lo que viene
- * del almacenamiento. La pantalla y el servicio solo llaman a estas funciones.
+ * Ayudas de la gestión de cuentas (RF-9), SIN Angular ni navegador: validar lo escrito antes de viajar, filtrar y
+ * resumir. Las reglas de negocio (último administrador, quién puede cambiar qué rol, política de contraseñas) las aplica
+ * el servidor, que es quien conoce los roles; aquí solo se ahorra el viaje cuando el dato es evidentemente inválido.
  */
 
 export const LARGO_MIN_NOMBRE = 3;
@@ -88,7 +85,7 @@ export function validarFormulario(datos: DatosFormularioUsuario, ctx: ContextoFo
   if (nombre) errores.nombre = nombre;
   const correo = validarCorreo(datos.correo, ctx.cuentas, ctx.idEditando);
   if (correo) errores.correo = correo;
-  if (!TODOS_LOS_ROLES.includes(datos.rol)) errores.rol = 'Elija un rol.';
+  if (!datos.rol) errores.rol = 'Elija un rol.';
   const editando = ctx.idEditando !== undefined;
   if (!(editando && datos.contrasena === '')) {
     const clave = validarContrasena(datos.contrasena);
@@ -121,41 +118,6 @@ export function generarContrasena(azar: (max: number) => number, largo = 12): st
   return caracteres.join('');
 }
 
-// ---------- Proteger al último administrador ----------
-
-type CuentaMinima = Pick<CuentaPublica, 'id' | 'rol' | 'activo'>;
-
-export const administradoresActivos = <T extends CuentaMinima>(cuentas: readonly T[]): T[] =>
-  cuentas.filter((c) => c.rol === 'ADMIN' && c.activo);
-
-const SIN_ADMIN = 'Es la única persona administradora activa. El sistema debe conservar al menos una.';
-
-/**
- * Las tres reglas devuelven el MOTIVO por el que la acción no se permite, o null si se puede.
- * `idActual` es la persona que está usando la pantalla.
- */
-export function motivoNoDesactivar(id: number, cuentas: readonly CuentaMinima[], idActual: number | undefined): string | null {
-  const cuenta = cuentas.find((c) => c.id === id);
-  if (!cuenta || !cuenta.activo) return null; // desactivar a quien ya lo está no cambia nada
-  if (id === idActual) return 'No puede desactivar su propia cuenta.';
-  const despues = cuentas.map((c) => (c.id === id ? { ...c, activo: false } : c));
-  return administradoresActivos(despues).length === 0 ? SIN_ADMIN : null;
-}
-
-export function motivoNoEliminar(id: number, cuentas: readonly CuentaMinima[], idActual: number | undefined): string | null {
-  if (!cuentas.some((c) => c.id === id)) return null;
-  if (id === idActual) return 'No puede eliminar su propia cuenta.';
-  return administradoresActivos(cuentas.filter((c) => c.id !== id)).length === 0 ? SIN_ADMIN : null;
-}
-
-export function motivoNoCambiarRol(id: number, nuevoRol: RolUsuario, cuentas: readonly CuentaMinima[], idActual: number | undefined): string | null {
-  const cuenta = cuentas.find((c) => c.id === id);
-  if (!cuenta || cuenta.rol === nuevoRol) return null;
-  if (id === idActual) return 'No puede cambiar su propio rol. Pídaselo a otra persona administradora.';
-  const despues = cuentas.map((c) => (c.id === id ? { ...c, rol: nuevoRol } : c));
-  return administradoresActivos(despues).length === 0 ? SIN_ADMIN : null;
-}
-
 // ---------- Buscar, ordenar, resumir ----------
 
 /** Minúsculas y sin tildes: «jose» encuentra «José» */
@@ -180,106 +142,28 @@ export interface ResumenCuentas {
   total: number;
   activas: number;
   desactivadas: number;
-  /** Cuentas ACTIVAS de cada rol */
-  activasPorRol: Record<RolUsuario, number>;
+  /** Cuentas ACTIVAS de cada rol, en el orden en que el servidor ofrece los roles */
+  activasPorRol: { id: string; nombre: string; activas: number }[];
 }
 
-export function resumirCuentas(cuentas: readonly CuentaMinima[]): ResumenCuentas {
-  const activasPorRol: Record<RolUsuario, number> = { ADMIN: 0, ANALISTA_TRANSITO: 0, CONSULTOR_PUBLICO: 0 };
-  let activas = 0;
-  for (const c of cuentas) {
-    if (!c.activo) continue;
-    activas++;
-    activasPorRol[c.rol]++;
-  }
-  return { total: cuentas.length, activas, desactivadas: cuentas.length - activas, activasPorRol };
-}
-
-// ---------- Permisos por rol (sale del menú: una sola fuente de verdad) ----------
-
-/** Forma mínima del menú (la misma de layout/menu.config.ts, sin importar la capa de vista) */
-export interface MenuParaPermisos {
-  titulo: string;
-  items: readonly { ruta: string; etiqueta: string; roles: readonly RolUsuario[] }[];
-}
-
-export interface FilaPermiso {
-  seccion: string;
-  ruta: string;
-  etiqueta: string;
-  porRol: Record<RolUsuario, boolean>;
-}
-
-export function matrizPermisos(menu: readonly MenuParaPermisos[]): FilaPermiso[] {
-  return menu.flatMap((s) =>
-    s.items.map((i) => ({
-      seccion: s.titulo,
-      ruta: i.ruta,
-      etiqueta: i.etiqueta,
-      porRol: Object.fromEntries(TODOS_LOS_ROLES.map((r) => [r, i.roles.includes(r)])) as Record<RolUsuario, boolean>,
-    })),
-  );
-}
-
-// ---------- Datos del almacenamiento: nunca se confía en ellos ----------
-
-const texto = (v: unknown, max: number): string =>
-  typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, max) : '';
-
-const fechaIso = (v: unknown): string | null => {
-  if (typeof v !== 'string' || Number.isNaN(Date.parse(v))) return null;
-  return v;
-};
-
-/**
- * Convierte lo que haya guardado en un almacén válido: descarta cuentas mal formadas, con
- * rol desconocido, con hash inválido, ids repetidos o correos repetidos (gana la primera).
- */
-export function sanitizarAlmacen(raw: unknown, ahoraIso: string): AlmacenUsuarios {
-  const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
-  const ids = new Set<number>();
-  const correos = new Set<string>();
-  const cuentas: CuentaUsuario[] = [];
-
-  for (const x of Array.isArray(r['cuentas']) ? r['cuentas'] : []) {
-    const o = (typeof x === 'object' && x !== null ? x : {}) as Record<string, unknown>;
-    const id = o['id'];
-    const nombre = normalizarNombre(texto(o['nombre'], LARGO_MAX_NOMBRE));
-    const correo = normalizarCorreo(texto(o['correo'], LARGO_MAX_CORREO));
-    const rol = o['rol'];
-    if (typeof id !== 'number' || !Number.isInteger(id) || id < 1 || ids.has(id)) continue;
-    if (validarNombre(nombre) || !FORMATO_CORREO.test(correo) || correos.has(correo)) continue;
-    if (typeof rol !== 'string' || !TODOS_LOS_ROLES.includes(rol as RolUsuario)) continue;
-    if (!esHashValido(o['clave'])) continue;
-    ids.add(id);
-    correos.add(correo);
-    cuentas.push({
-      id, nombre, correo, rol: rol as RolUsuario,
-      activo: o['activo'] === true,
-      clave: o['clave'],
-      creadoEn: fechaIso(o['creadoEn']) ?? ahoraIso,
-      ultimoAcceso: fechaIso(o['ultimoAcceso']),
-    });
-  }
-
-  const maxId = cuentas.reduce((m, c) => Math.max(m, c.id), 0);
-  const proximo = typeof r['proximoId'] === 'number' && Number.isInteger(r['proximoId']) ? r['proximoId'] : 0;
-  return { version: 1, proximoId: Math.max(proximo, maxId + 1), cuentas };
-}
-
-/**
- * Si no queda ninguna persona administradora activa (almacén dañado o manipulado), el sistema
- * quedaría sin nadie que pueda gestionar cuentas. Se devuelve el almacén con la cuenta de
- * demostración reactivada (o agregada); `restaurada` indica que hubo que hacerlo.
- */
-export function garantizarAdministrador(
-  almacen: AlmacenUsuarios,
-  adminDemo: CuentaUsuario,
-): { almacen: AlmacenUsuarios; restaurada: boolean } {
-  if (administradoresActivos(almacen.cuentas).length > 0) return { almacen, restaurada: false };
-  const sinChoque = almacen.cuentas.filter((c) => c.id !== adminDemo.id && c.correo !== adminDemo.correo);
+export function resumirCuentas(cuentas: readonly Pick<CuentaPublica, 'rol' | 'activo'>[], roles: readonly RolOpcion[]): ResumenCuentas {
+  const activas = cuentas.filter((c) => c.activo);
   return {
-    almacen: { ...almacen, proximoId: Math.max(almacen.proximoId, adminDemo.id + 1), cuentas: [adminDemo, ...sinChoque] },
-    restaurada: true,
+    total: cuentas.length,
+    activas: activas.length,
+    desactivadas: cuentas.length - activas.length,
+    activasPorRol: roles.map((r) => ({ id: r.id, nombre: r.nombre, activas: activas.filter((c) => c.rol === r.id).length })),
   };
+}
+
+// ---------- Aleatorio ----------
+
+/** Entero al azar en [0, max) con el generador criptográfico del navegador (sin sesgo) */
+export function enteroAleatorio(max: number): number {
+  const limite = Math.floor(0x1_0000_0000 / max) * max;
+  const buffer = new Uint32Array(1);
+  do {
+    crypto.getRandomValues(buffer);
+  } while (buffer[0] >= limite);
+  return buffer[0] % max;
 }
