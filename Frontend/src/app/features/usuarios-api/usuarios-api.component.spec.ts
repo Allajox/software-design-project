@@ -209,7 +209,7 @@ describe('UsuariosApiComponent (Usuarios y Configuración)', () => {
       guardarDefinicion().click();
       http.expectOne(url('/config')).flush({ mensaje: 'No tiene permiso para esta acción.' }, { status: 403, statusText: 'Forbidden' });
       await estable();
-      expect(columna('#titulo-adversas').querySelector('.error.general')?.textContent).toContain('Su rol no tiene permiso');
+      expect(columna('#titulo-adversas').querySelector('.error.general')?.textContent).toContain('Su cuenta no tiene permiso');
       expect(columna('#titulo-pesos').querySelector('.error.general')).toBeNull();
       expect(marcador('NEBLINA').checked).toBe(true);
     });

@@ -116,7 +116,7 @@ describe('IngestaApiComponent', () => {
     botonSubir().click();
     http.expectOne((x) => x.url.endsWith('/ingestion/upload')).flush(null, { status: 403, statusText: 'Forbidden' });
     await estable();
-    expect(html().querySelector('.alerta.error')?.textContent).toContain('Su rol no tiene permiso');
+    expect(html().querySelector('.alerta.error')?.textContent).toContain('Su cuenta no tiene permiso');
   });
 
   it('el reporte de calidad lista los errores y avisa cuando el servidor recortó la lista', async () => {

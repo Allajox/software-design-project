@@ -29,7 +29,7 @@ export function mensajeDeError(error: unknown): string {
     case error.status === 401:
       return 'El servidor no reconoce su sesión. Cierre sesión y vuelva a entrar.';
     case error.status === 403:
-      return 'Su rol no tiene permiso para esta operación en el servidor.';
+      return 'Su cuenta no tiene permiso para esta operación en el servidor.';
     case error.status === 404:
       return delServidor ?? 'El servidor no encontró lo que se pidió.';
     case error.status === 413:

@@ -23,7 +23,7 @@ describe('Mensajes de error del servidor', () => {
 
   it('401, 403, 404, 413 y 5xx tienen su propia explicación', () => {
     expect(mensajeDeError(error(401))).toContain('sesión');
-    expect(mensajeDeError(error(403))).toContain('rol');
+    expect(mensajeDeError(error(403))).toContain('permiso');
     expect(mensajeDeError(error(404))).toContain('no encontró');
     expect(mensajeDeError(error(413))).toContain('200 MB');
     expect(mensajeDeError(error(500, 'stack trace secreto'))).not.toContain('secreto');

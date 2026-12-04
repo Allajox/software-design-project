@@ -201,6 +201,6 @@ describe('ConfiguracionApiService (/api/config)', () => {
   it('un 403 (quien no es administrador) se explica sin datos técnicos', async () => {
     const promesa = servicio.guardar(config);
     http.expectOne(url).flush({}, { status: 403, statusText: 'Forbidden' });
-    expect(await promesa).toEqual({ ok: false, mensaje: 'Su rol no tiene permiso para esta operación en el servidor.' });
+    expect(await promesa).toEqual({ ok: false, mensaje: 'Su cuenta no tiene permiso para esta operación en el servidor.' });
   });
 });
