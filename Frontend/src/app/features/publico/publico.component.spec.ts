@@ -58,7 +58,7 @@ describe('PublicoComponent (Ingresar sin Credenciales)', () => {
   });
 
   it('quien tiene dashboard puede volver a él desde la vista pública', async () => {
-    await abrir(['publico.ver', 'dashboard.ver']);
+    await abrir(['menu.ver', 'publico.ver', 'dashboard.ver']);
     expect(html().querySelector('.acceso a[href="/dashboard"]')?.textContent).toContain('Ir al panel de indicadores');
   });
 

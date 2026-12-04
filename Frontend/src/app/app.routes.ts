@@ -1,8 +1,8 @@
 import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard, permisoGuard } from './core/guards/auth.guard';
-import { AuthService } from './core/services/auth.service';
-import { PERMISOS, rutaInicial } from './core/config/permisos.config';
+import { PERMISOS } from './core/config/permisos.config';
+import { MenuService } from './layout/menu.service';
 
 export const routes: Routes = [
   {
@@ -17,15 +17,21 @@ export const routes: Routes = [
       import('./features/auth/login/login.component').then((m) => m.LoginComponent),
   },
 
-  // Todo lo que está dentro del layout (menú lateral + barra superior) exige sesión
+  // Todo lo que está dentro del layout (menú lateral + barra superior) exige sesión y el permiso de menú. Con ese permiso
+  // solo se entra al menú general: cada opción pide además el suyo, y sin ellos el menú aparece vacío.
   {
     path: '',
-    canActivate: [authGuard],
+    canActivate: [authGuard, permisoGuard(PERMISOS.menuVer)],
     loadComponent: () =>
       import('./layout/main-layout/main-layout.component').then((m) => m.MainLayoutComponent),
     children: [
-      // cada cuenta empieza en lo suyo: el dashboard, o la vista pública si no tiene dashboard
-      { path: '', pathMatch: 'full', redirectTo: () => rutaInicial(inject(AuthService).usuario()?.permisos) },
+      // cada cuenta empieza en lo suyo: el dashboard, o la primera opción que pueda abrir, o el aviso de menú vacío
+      { path: '', pathMatch: 'full', redirectTo: () => inject(MenuService).rutaDeEntrada() ?? '/sin-opciones' },
+      {
+        path: 'sin-opciones',
+        loadComponent: () =>
+          import('./features/sin-opciones/sin-opciones.component').then((m) => m.SinOpcionesComponent),
+      },
 
       // ----- Fase 1 -----
       {

@@ -24,17 +24,21 @@ describe('Rutas por permiso', () => {
     auth = TestBed.inject(AuthService);
   };
   const PUBLICA = [PERMISOS.publicoVer];
-  const ANALISIS = [PERMISOS.publicoVer, PERMISOS.dashboardVer];
+  const ANALISIS = [PERMISOS.menuVer, PERMISOS.publicoVer, PERMISOS.dashboardVer];
+  const SOLO_MENU = [PERMISOS.menuVer];
   const TODO = Object.values(PERMISOS);
 
   beforeEach(() => localStorage.clear());
   afterEach(() => localStorage.clear());
 
   describe('rutaInicial', () => {
-    it('quien tiene dashboard empieza en el dashboard; el resto, en la vista pública', () => {
+    it('con menú y dashboard empieza en el dashboard; con menú solo, en la raíz; sin menú, en la vista pública', () => {
       expect(rutaInicial(TODO)).toBe('/dashboard');
       expect(rutaInicial(ANALISIS)).toBe('/dashboard');
+      expect(rutaInicial(SOLO_MENU)).toBe('/');
       expect(rutaInicial(PUBLICA)).toBe('/publico');
+      // el dashboard sin acceso al menú no se puede abrir (vive dentro del menú): queda la vista pública
+      expect(rutaInicial([PERMISOS.publicoVer, PERMISOS.dashboardVer])).toBe('/publico');
       expect(rutaInicial([])).toBe('/publico');
       expect(rutaInicial(undefined)).toBe('/publico');
     });
@@ -64,6 +68,10 @@ describe('Rutas por permiso', () => {
       arrancar();
       expect(comoUrl(ejecutar(guestGuard, '/login'))).toBe('/dashboard');
 
+      conSesion(SOLO_MENU);
+      arrancar();
+      expect(comoUrl(ejecutar(guestGuard, '/login'))).toBe('/');
+
       conSesion(PUBLICA);
       arrancar();
       expect(comoUrl(ejecutar(guestGuard, '/login'))).toBe('/publico');
@@ -88,6 +96,19 @@ describe('Rutas por permiso', () => {
       conSesion(PUBLICA);
       arrancar();
       expect(comoUrl(ejecutar(permisoGuard(PERMISOS.dashboardVer)))).toBe('/publico');
+    });
+
+    it('el permiso de menú es el de entrada al layout: sin él no se pasa, con él solo se entra al menú', () => {
+      conSesion(PUBLICA);
+      arrancar();
+      expect(comoUrl(ejecutar(permisoGuard(PERMISOS.menuVer)))).toBe('/publico');
+
+      conSesion(SOLO_MENU);
+      arrancar();
+      expect(ejecutar(permisoGuard(PERMISOS.menuVer))).toBe(true);
+      // con menu.ver y nada más, ninguna pantalla se abre: cada una pide su propio permiso
+      expect(comoUrl(ejecutar(permisoGuard(PERMISOS.dashboardVer)))).toBe('/');
+      expect(comoUrl(ejecutar(permisoGuard(PERMISOS.usuariosAdministrar)))).toBe('/');
     });
 
     it('no importa cómo se llame el rol de la cuenta: solo cuentan los permisos', () => {

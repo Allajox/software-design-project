@@ -96,7 +96,7 @@ export class PublicoComponent {
   private readonly router = inject(Router);
 
   protected readonly usuario = this.auth.usuario;
-  protected readonly tienePanel = computed(() => this.auth.tiene(PERMISOS.dashboardVer));
+  protected readonly tienePanel = computed(() => this.auth.tiene(PERMISOS.menuVer) && this.auth.tiene(PERMISOS.dashboardVer));
 
   protected readonly recurso = httpResource<ResumenPublico>(() => `${API_CONFIG.baseUrl}/public/summary`);
 
