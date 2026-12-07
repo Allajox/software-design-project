@@ -23,7 +23,7 @@ describe('MenuService (el menú sale de los permisos)', () => {
     const menu = conSesion(Object.values(PERMISOS));
     expect(etiquetas(menu)).toEqual([
       'Dashboard', 'Explorador de registros', 'Historial de consultas', 'Carga de datos',
-      'Hotspots de riesgo', 'Predicción de riesgo', 'Simulador What-If', 'Usuarios y Configuración',
+      'Hotspots de riesgo', 'Predicción de riesgo', 'Simulación de escenarios', 'Usuarios y Configuración',
     ]);
     expect(menu.rutaDeEntrada()).toBe('/dashboard');
   });

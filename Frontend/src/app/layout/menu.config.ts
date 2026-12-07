@@ -28,7 +28,7 @@ export const MENU: SeccionMenu[] = [
     items: [
       { ruta: 'hotspots', etiqueta: 'Hotspots de riesgo', icono: 'mapa', permiso: PERMISOS.analisisVer, fase: 2, demo: DEMO },
       { ruta: 'riesgo', etiqueta: 'Predicción de riesgo', icono: 'riesgo', permiso: PERMISOS.analisisVer, fase: 2, demo: DEMO },
-      { ruta: 'simulador', etiqueta: 'Simulador What-If', icono: 'simulador', permiso: PERMISOS.analisisVer, fase: 2, demo: DEMO },
+      { ruta: 'simulador', etiqueta: 'Simulación de escenarios', icono: 'simulador', permiso: PERMISOS.analisisVer, fase: 2 },
     ],
   },
   {
