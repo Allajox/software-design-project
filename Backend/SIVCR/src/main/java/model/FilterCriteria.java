@@ -13,7 +13,7 @@ import enums.VehycleType;
  * Criterios de filtro (HU 6-10). Un valor nulo significa "sin filtro"; el texto en blanco y el 0 también, así que
  * se normalizan a null (dos filtros equivalentes son iguales). Es un record sin anotaciones ni dependencias del
  * framework, y es a la vez el cuerpo JSON de las solicitudes y lo que se guarda en saved_filter y query_history.
- * Se arma con ConcreteFilterCriteriaBuilder (o desde JSON) y se valida con validar().
+ * Se arma con su constructor (o desde JSON) y se valida con validar().
  */
 public record FilterCriteria(
         Province provincia, String canton, String distrito, String ruta,

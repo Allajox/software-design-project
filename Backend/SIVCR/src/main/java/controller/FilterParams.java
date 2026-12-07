@@ -8,7 +8,6 @@ import enums.RoadStatus;
 import enums.Severity;
 import enums.TimeSlot;
 import enums.VehycleType;
-import model.ConcreteFilterCriteriaBuilder;
 import model.FilterCriteria;
 
 public record FilterParams(Province provincia, String canton, String distrito, String ruta,
@@ -25,28 +24,9 @@ public record FilterParams(Province provincia, String canton, String distrito, S
             throw new IllegalArgumentException("edadMin no puede ser mayor que edadMax");
         }
 
-        ConcreteFilterCriteriaBuilder b = new ConcreteFilterCriteriaBuilder();
-        b.reset();
-        b.setProvincia(provincia);
-        b.setCanton(canton);
-        b.setDistrito(distrito);
-        b.setRuta(ruta);
-        b.setAnio(zero(anio));
-        b.setMes(zero(mes));
-        b.setDia(dia);
-        b.setFranja(franja);
-        b.setVehiculo(tipoVehiculo);
-        b.setSeveridad(severidad);
-        b.setClima(clima);
-        b.setCalzada(calzada);
-        b.setEdad(zero(edadMin), zero(edadMax));
-        b.setGenero(genero);
-        b.build();
-        return b.getResult();
-    }
-
-    private static int zero(Integer v) {
-        return v == null ? 0 : v;
+        // el record normaliza 0 y texto en blanco a «sin filtro»
+        return new FilterCriteria(provincia, canton, distrito, ruta, anio, mes, dia, franja,
+                tipoVehiculo, severidad, clima, calzada, edadMin, edadMax, genero);
     }
 
     private static void check(String name, Integer v, int min, int max) {
