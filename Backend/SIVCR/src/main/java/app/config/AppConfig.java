@@ -15,6 +15,7 @@ import model.ConfigRepository;
 import model.ConfigStore;
 import model.DashboardRepository;
 import model.FilterRepository;
+import model.HotSpotRepository;
 import model.PasswordHasher;
 import model.SinisterRepository;
 import model.StatsRepository;
@@ -25,6 +26,7 @@ import model.export.CsvReportWriter;
 import model.export.ExcelReportWriter;
 import model.export.PdfReportWriter;
 import model.interfaces.IDashboardManager;
+import model.interfaces.IHotSpotManager;
 import model.interfaces.IReportManager;
 import model.interfaces.IStatsManager;
 import model.ingestion.GeoBounds;
@@ -41,6 +43,7 @@ import model.managers.DashboardManager;
 import model.managers.DashboardReportManager;
 import model.managers.FilterManager;
 import model.managers.HistoryManager;
+import model.managers.HotSpotManager;
 import model.managers.ReportManager;
 import model.managers.StatsManager;
 import model.managers.UserManager;
@@ -90,6 +93,11 @@ public class AppConfig {
     @Bean
     public GeoBounds limitesGeograficos() {
         return GeoBounds.COSTA_RICA;
+    }
+
+    @Bean
+    public IHotSpotManager hotSpotManager(HotSpotRepository repositorio) {
+        return new HotSpotManager(repositorio);
     }
 
     @Bean

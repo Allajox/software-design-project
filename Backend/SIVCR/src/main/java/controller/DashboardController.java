@@ -5,6 +5,7 @@ import model.dto.DashboardCharts;
 import model.dto.DashboardFilters;
 import model.dto.DashboardPanel;
 import model.dto.ExportFile;
+import model.dto.HeatmapData;
 import model.dto.KPIResult;
 import model.dto.OpcionesPanel;
 import model.dto.PublicSummary;
@@ -14,6 +15,7 @@ import model.managers.DashboardReportManager;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -94,6 +96,11 @@ public class DashboardController {
     @PostMapping("/charts")
     public DashboardCharts getCharts(@RequestBody(required = false) FilterCriteria filtros) {
         return estadisticas.getCharts(criterios(filtros));
+    }
+
+    @GetMapping("/heatmap")
+    public HeatmapData heatmap(@ModelAttribute FilterParams p) {
+        return estadisticas.getHeatmap(p.toCriteria());
     }
 
     /** Agregados nacionales sin filtros del cliente ni datos de personas (HU 19). */
