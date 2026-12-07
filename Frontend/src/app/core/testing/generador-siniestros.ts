@@ -5,9 +5,9 @@ import {
 import { Siniestro } from '../models/siniestro.models';
 
 /**
- * Generador de datos de EJEMPLO. Sirve para desarrollar el dashboard sin backend.
+ * Generador de datos de EJEMPLO, solo para las pruebas unitarias (la aplicación lee todo del servidor).
  * Es determinista: la misma semilla produce siempre los mismos registros.
- * Se reemplazará por la carga real de datos del COSEVI/MOPT (RF-1).
+ * 
  */
 
 type Rng = () => number;

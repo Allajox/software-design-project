@@ -1,4 +1,4 @@
-import { generarSiniestros } from '../data/generador-siniestros';
+import { generarSiniestros } from '../testing/generador-siniestros';
 import { filtrosVacios } from '../models/siniestro.models';
 import { aCsv, construirTabla, neutralizarFormula, nombreArchivo } from './exportacion';
 import { resumirFiltros } from './filtros-resumen';
@@ -32,7 +32,7 @@ describe('Ordenamiento multinivel (RF-4)', () => {
 
   it('la severidad ascendente va de menos a más grave (no alfabético)', () => {
     const r = ordenarSiniestros(datos, [{ clave: 'severidad', direccion: 'asc' }]);
-    expect(r[0].severidad).toBe('Leve');
+    expect(r[0].severidad).toBe('Solo heridos leves');
     expect(r[r.length - 1].severidad).toBe('Fallecido');
   });
 

@@ -29,13 +29,13 @@ describe('Historial de consultas (RF-5)', () => {
     it('descarta valores que no están en los catálogos', () => {
       const f = sanitizarFiltros({
         provincia: 'Narnia', ruta: 'Ruta 999', anios: [2024, 1999, 'x'], meses: [1, 13, 0],
-        severidades: ['Leve', '<script>'], dias: 'Lunes',
+        severidades: ['Solo heridos leves', '<script>'], dias: 'Lunes',
       });
       expect(f.provincia).toBe('');
       expect(f.ruta).toBe('');
       expect(f.anios).toEqual([2024]);
       expect(f.meses).toEqual([1]);
-      expect(f.severidades).toEqual(['Leve']);
+      expect(f.severidades).toEqual(['Solo heridos leves']);
       expect(f.dias).toEqual([]);
     });
 

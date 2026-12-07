@@ -2,11 +2,8 @@ import { httpResource } from '@angular/common/http';
 import { Injectable, computed, inject, linkedSignal } from '@angular/core';
 import { API_CONFIG } from '../config/api.config';
 import { aParametrosPanel } from '../models/filtros-panel';
-import { Kpis, Siniestro } from '../models/siniestro.models';
-import { DatosVialesService } from './datos-viales.service';
+import { Kpis } from '../models/siniestro.models';
 import { FiltrosPanelService } from './filtros-panel.service';
-import { FiltrosService } from './filtros.service';
-import { aplicarFiltros } from './filtrado';
 
 /** Un valor agrupado listo para graficar (sin formato de texto: eso es cosa de la vista) */
 export interface ItemConteo {
@@ -73,11 +70,7 @@ const SIN_DATOS: RespuestaDashboard = {
  */
 @Injectable({ providedIn: 'root' })
 export class EstadisticasService {
-  private readonly datos = inject(DatosVialesService);
-  private readonly filtrosSrv = inject(FiltrosService);
   private readonly panelSrv = inject(FiltrosPanelService);
-  /** Filtros de selección múltiple: solo para `filtrados` (las pantallas de demostración que aún leen de memoria) */
-  private readonly f = this.filtrosSrv.filtros;
 
   /** Parámetros de la URL: los filtros del panel de indicadores con una opción elegida («Todos» no se envía) */
   readonly parametros = computed(() => aParametrosPanel(this.panelSrv.filtros()));
@@ -111,10 +104,4 @@ export class EstadisticasService {
   readonly rutasPrincipales = computed(() => this.respuesta().rutasPrincipales);
   readonly matrizDiaFranja = computed(() => this.respuesta().matrizDiaFranja);
   readonly perfilDemografico = computed(() => this.respuesta().perfilDemografico);
-
-  /**
-   * Siniestros filtrados EN MEMORIA (datos de ejemplo). Se deja porque otras pantallas
-   * (registros, hotspots...) todavía leen de aquí; el dashboard ya no lo usa.
-   */
-  readonly filtrados = computed<Siniestro[]>(() => aplicarFiltros(this.datos.siniestros(), this.f()));
 }
