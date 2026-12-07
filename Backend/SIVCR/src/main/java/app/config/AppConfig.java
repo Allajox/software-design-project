@@ -24,6 +24,7 @@ import model.VictimRepository;
 import model.export.CsvReportWriter;
 import model.export.ExcelReportWriter;
 import model.export.PdfReportWriter;
+import model.SimulationRepository;
 import model.interfaces.IDashboardManager;
 import model.interfaces.IReportManager;
 import model.interfaces.IStatsManager;
@@ -40,6 +41,7 @@ import model.managers.AuthManager;
 import model.managers.ConfigManager;
 import model.managers.DashboardManager;
 import model.managers.DashboardReportManager;
+import model.managers.SimulationManager;
 import model.managers.FilterManager;
 import model.managers.HistoryManager;
 import model.managers.ReportManager;
@@ -134,6 +136,11 @@ public class AppConfig {
     @Bean
     public IDashboardManager dashboardManager(DashboardRepository repositorio, ConfigRepository configuracion) {
         return new DashboardManager(repositorio, configuracion);
+    }
+
+    @Bean
+    public SimulationManager simulationManager(SimulationRepository repositorio, IDashboardManager panel) {
+        return new SimulationManager(repositorio, panel);
     }
 
     @Bean
