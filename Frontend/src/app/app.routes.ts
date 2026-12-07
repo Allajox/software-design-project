@@ -59,18 +59,12 @@ export const routes: Routes = [
           import('./features/ingesta-api/ingesta-api.component').then((m) => m.IngestaApiComponent),
       },
 
-      // ----- Fase 2 (con datos de demostración hasta que existan sus endpoints) -----
+      // ----- Fase 2 -----
       {
         path: 'hotspots',
         canActivate: [permisoGuard(PERMISOS.analisisVer)],
         loadComponent: () =>
           import('./features/hotspots/hotspots.component').then((m) => m.HotspotsComponent),
-      },
-      {
-        path: 'riesgo',
-        canActivate: [permisoGuard(PERMISOS.analisisVer)],
-        loadComponent: () =>
-          import('./features/riesgo/riesgo.component').then((m) => m.RiesgoComponent),
       },
       {
         path: 'simulador',
