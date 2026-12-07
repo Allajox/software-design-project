@@ -20,6 +20,10 @@ final class SqlFilter {
 
     String where() { return where; }
 
+    String whereAnyQuality() {
+        return where.replace("s.calidad = 'VALIDO'", "s.calidad IN ('VALIDO', 'INCOMPLETO')");
+    }
+
     // Condiciones solo de género y edad sobre el alias v (victim); TRUE si no hay ninguna. 
     String victimWhere() { return victimWhere; }
 
