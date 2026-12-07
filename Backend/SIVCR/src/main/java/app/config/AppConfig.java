@@ -35,6 +35,7 @@ import model.ingestion.parser.FileParserFactory;
 import model.ingestion.profile.MappingProfile;
 import model.ingestion.profile.MappingProfileCatalog;
 import model.ingestion.profile.ProfileParser;
+import model.facades.UserFacade;
 import model.managers.AuthManager;
 import model.managers.ConfigManager;
 import model.managers.DashboardManager;
@@ -143,6 +144,12 @@ public class AppConfig {
     @Bean
     public UserManager userManager(UserAdminRepository usuarios, PasswordHasher hasher, AuthManager auth) {
         return new UserManager(usuarios, hasher, auth);
+    }
+
+    /** Puerta de entrada al tema de usuarios: sesiones, cuentas y permisos (los clientes no usan los managers directos). */
+    @Bean
+    public UserFacade userFacade(AuthManager auth, UserManager usuarios) {
+        return new UserFacade(auth, usuarios);
     }
 
     @Bean
