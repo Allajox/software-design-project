@@ -1,5 +1,6 @@
 package controller;
 
+import enums.Permission;
 import java.util.List;
 import model.FilterCriteria;
 import model.dto.HotSpotComparison;
@@ -15,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/hotspots")
-@PreAuthorize("hasRole('ANALISTA')")
+@PreAuthorize("hasAuthority('" + Permission.Codes.ANALISIS_VER + "')")
 public class HotSpotController {
 
     private final IHotSpotManager hotSpots;
