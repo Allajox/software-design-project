@@ -6,7 +6,7 @@ import { ConfiguracionApi } from './configuracion-api';
 import { mensajeDeError } from './errores-api';
 
 /**
- * Configuración global (HU 30): GET /api/config (ADMIN y ANALISTA) y PUT /api/config (solo ADMIN, el servidor lo verifica).
+ * Configuración global (HU 30): GET /api/config (permiso de ver configuración) y PUT /api/config (permiso de editarla; el servidor lo verifica).
  * El PUT reemplaza TODA la configuración y los KPI del dashboard usan el cambio desde la siguiente consulta.
  */
 @Injectable({ providedIn: 'root' })

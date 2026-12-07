@@ -8,7 +8,7 @@ import { ConsultaGuardadaApi, ConsultaHistorialApi, CriteriosApi } from './model
 export const LARGO_MAX_NOMBRE_API = 100;
 
 /**
- * Consultas guardadas e historial (ADMIN y ANALISTA). Son del usuario de la sesión: cada persona ve solo las suyas.
+ * Consultas guardadas e historial (permiso de consultas). Son del usuario de la sesión: cada persona ve solo las suyas.
  * El backend NO ofrece todavía renombrar ni eliminar una consulta guardada, ni borrar el historial.
  */
 @Injectable({ providedIn: 'root' })

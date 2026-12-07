@@ -5,7 +5,7 @@ import { aCriteriosDelPanel } from '../../core/api/criterios-panel';
 import { ConsultasApiService } from '../../core/api/consultas-api.service';
 import { mensajeDeError } from '../../core/api/errores-api';
 import { API_CONFIG } from '../../core/config/api.config';
-import { ROLES_ANALISIS } from '../../core/config/roles.config';
+import { PERMISOS } from '../../core/config/permisos.config';
 import { DIAS, FRANJAS } from '../../core/models/catalogos';
 import {
   CAMPOS_FILTRO_PANEL, FILTROS_SOLO_PERSONAS, FILTROS_SOLO_SINIESTROS, resumirFiltrosPanel,
@@ -83,8 +83,8 @@ export class DashboardComponent {
   protected readonly menuExportar = signal(false);
   protected readonly exportando = signal(false);
 
-  /** Guardar la combinación de filtros es para quienes analizan; el Consultor Público no ve el botón */
-  protected readonly puedeGuardar = computed(() => API_CONFIG.datosReales && this.auth.tieneRol(ROLES_ANALISIS));
+  /** Guardar la combinación de filtros es para quien tiene el permiso de consultas; sin él no se ve el botón */
+  protected readonly puedeGuardar = computed(() => this.auth.tiene(PERMISOS.consultasUsar));
   protected readonly dialogoGuardar = signal(false);
   protected readonly guardando = signal(false);
   protected readonly errorGuardar = signal<string | null>(null);

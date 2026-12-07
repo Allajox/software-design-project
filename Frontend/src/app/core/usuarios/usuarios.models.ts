@@ -1,36 +1,35 @@
-import { RolUsuario } from '../models/auth.models';
-
-/** Cuenta tal como se guarda (incluye la clave ya convertida en hash: nunca la contraseña) */
-export interface CuentaUsuario {
+/**
+ * Una cuenta tal como la entrega el servidor (nunca trae contraseña ni hash). `rol` es un identificador opaco: la
+ * aplicación no sabe qué roles existen ni qué permite cada uno, solo lo muestra (`rolNombre`) y lo devuelve al servidor
+ * al crear o editar una cuenta. La lista de roles disponibles la entrega GET /api/users/roles.
+ */
+export interface CuentaPublica {
   id: number;
   nombre: string;
   correo: string;
-  rol: RolUsuario;
+  rol: string;
+  rolNombre: string;
   activo: boolean;
-  /** Resultado de `hashearContrasena`, con el formato «pbkdf2-sha256$iteraciones$sal$hash» */
-  clave: string;
   /** Fecha ISO */
   creadoEn: string;
-  /** Fecha ISO del último ingreso; null si nunca ha entrado */
-  ultimoAcceso: string | null;
 }
 
-/** Lo que ve la pantalla: la cuenta sin la clave */
-export type CuentaPublica = Omit<CuentaUsuario, 'clave'>;
-
-/** Todo lo que se guarda en el almacenamiento del navegador */
-export interface AlmacenUsuarios {
-  version: 1;
-  /** Siguiente id a entregar. Nunca baja: así un id eliminado no se reutiliza (heredaría sus consultas guardadas) */
-  proximoId: number;
-  cuentas: CuentaUsuario[];
+/** Un rol que se puede asignar, tal como lo ofrece el servidor */
+export interface RolOpcion {
+  id: string;
+  nombre: string;
+  /** Qué puede hacer quien tenga este rol, en una frase */
+  descripcion: string;
+  /** El servidor propone este rol al crear una cuenta nueva (el de menos permisos) */
+  porDefecto: boolean;
 }
 
 /** Datos del formulario de crear / editar */
 export interface DatosFormularioUsuario {
   nombre: string;
   correo: string;
-  rol: RolUsuario;
+  /** Identificador del rol elegido (uno de `RolOpcion.id`) */
+  rol: string;
   /** Al crear es obligatoria; al editar, vacía significa «no cambiarla» */
   contrasena: string;
 }
@@ -42,6 +41,7 @@ export type FiltroEstado = 'todos' | 'activos' | 'desactivados';
 
 export interface FiltroCuentas {
   texto: string;
-  rol: RolUsuario | '';
+  /** Identificador del rol; vacío = todos */
+  rol: string;
   estado: FiltroEstado;
 }

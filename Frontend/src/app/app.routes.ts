@@ -1,11 +1,8 @@
 import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard, roleGuard } from './core/guards/auth.guard';
-import { API_CONFIG } from './core/config/api.config';
-import { AuthService } from './core/services/auth.service';
-import {
-  ROLES_ANALISIS, ROLES_DASHBOARD, ROLES_INGESTA, ROLES_REGISTROS, SOLO_ADMIN, rutaInicial,
-} from './core/config/roles.config';
+import { authGuard, guestGuard, permisoGuard } from './core/guards/auth.guard';
+import { PERMISOS } from './core/config/permisos.config';
+import { MenuService } from './layout/menu.service';
 
 export const routes: Routes = [
   {
@@ -20,76 +17,73 @@ export const routes: Routes = [
       import('./features/auth/login/login.component').then((m) => m.LoginComponent),
   },
 
-  // Todo lo que está dentro del layout (menú lateral + barra superior) exige sesión
+  // Todo lo que está dentro del layout (menú lateral + barra superior) exige sesión y el permiso de menú. Con ese permiso
+  // solo se entra al menú general: cada opción pide además el suyo, y sin ellos el menú aparece vacío.
   {
     path: '',
-    canActivate: [authGuard],
+    canActivate: [authGuard, permisoGuard(PERMISOS.menuVer)],
     loadComponent: () =>
       import('./layout/main-layout/main-layout.component').then((m) => m.MainLayoutComponent),
     children: [
-      // cada rol empieza en lo suyo: el dashboard, o la vista pública si su rol no tiene dashboard
-      { path: '', pathMatch: 'full', redirectTo: () => rutaInicial(inject(AuthService).usuario()?.rol) },
+      // cada cuenta empieza en lo suyo: el dashboard, o la primera opción que pueda abrir, o el aviso de menú vacío
+      { path: '', pathMatch: 'full', redirectTo: () => inject(MenuService).rutaDeEntrada() ?? '/sin-opciones' },
+      {
+        path: 'sin-opciones',
+        loadComponent: () =>
+          import('./features/sin-opciones/sin-opciones.component').then((m) => m.SinOpcionesComponent),
+      },
 
       // ----- Fase 1 -----
       {
         path: 'dashboard',
-        canActivate: [roleGuard(ROLES_DASHBOARD)],
+        canActivate: [permisoGuard(PERMISOS.dashboardVer)],
         loadComponent: () =>
           import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
       },
       {
         path: 'registros',
-        canActivate: [roleGuard(ROLES_REGISTROS)],
-        // Con datosReales: lee del servidor (POST /records/search). Si no, la versión de demostración.
+        canActivate: [permisoGuard(PERMISOS.registrosVer)],
         loadComponent: () =>
-          API_CONFIG.datosReales
-            ? import('./features/registros-api/registros-api.component').then((m) => m.RegistrosApiComponent)
-            : import('./features/registros/registros.component').then((m) => m.RegistrosComponent),
+          import('./features/registros-api/registros-api.component').then((m) => m.RegistrosApiComponent),
       },
       {
         path: 'historial',
-        canActivate: [roleGuard(ROLES_ANALISIS)],
+        canActivate: [permisoGuard(PERMISOS.consultasUsar)],
         loadComponent: () =>
-          API_CONFIG.datosReales
-            ? import('./features/historial-api/historial-api.component').then((m) => m.HistorialApiComponent)
-            : import('./features/historial/historial.component').then((m) => m.HistorialComponent),
+          import('./features/historial-api/historial-api.component').then((m) => m.HistorialApiComponent),
       },
       {
         path: 'ingesta',
-        canActivate: [roleGuard(ROLES_INGESTA)],
+        canActivate: [permisoGuard(PERMISOS.ingestaCargar)],
         loadComponent: () =>
-          API_CONFIG.datosReales
-            ? import('./features/ingesta-api/ingesta-api.component').then((m) => m.IngestaApiComponent)
-            : import('./features/ingesta/ingesta.component').then((m) => m.IngestaComponent),
+          import('./features/ingesta-api/ingesta-api.component').then((m) => m.IngestaApiComponent),
       },
 
-      // ----- Fase 2 -----
+      // ----- Fase 2 (con datos de demostración hasta que existan sus endpoints) -----
       {
         path: 'hotspots',
-        canActivate: [roleGuard(ROLES_ANALISIS)],
+        canActivate: [permisoGuard(PERMISOS.analisisVer)],
         loadComponent: () =>
           import('./features/hotspots/hotspots.component').then((m) => m.HotspotsComponent),
       },
       {
         path: 'riesgo',
-        canActivate: [roleGuard(ROLES_ANALISIS)],
+        canActivate: [permisoGuard(PERMISOS.analisisVer)],
         loadComponent: () =>
           import('./features/riesgo/riesgo.component').then((m) => m.RiesgoComponent),
       },
       {
         path: 'simulador',
-        canActivate: [roleGuard(ROLES_ANALISIS)],
+        canActivate: [permisoGuard(PERMISOS.analisisVer)],
         loadComponent: () =>
           import('./features/simulador/simulador.component').then((m) => m.SimuladorComponent),
       },
       {
+        // cuentas (/users) y configuración del ISS (/config)
         path: 'usuarios',
-        canActivate: [roleGuard(SOLO_ADMIN)],
-        // Con el servidor: cuentas (/users) y pesos del ISS (/config). Con la demostración: las cuentas simuladas.
+        canActivate: [permisoGuard(PERMISOS.usuariosAdministrar)],
         loadComponent: () =>
-          API_CONFIG.useMock
-            ? import('./features/usuarios/usuarios.component').then((m) => m.UsuariosComponent)
-            : import('./features/usuarios-api/usuarios-api.component').then((m) => m.UsuariosApiComponent),
+          import('./features/usuarios-api/usuarios-api.component').then((m) => m.UsuariosApiComponent),
       },
 
       // Cualquier otra dirección: página 404 dentro del layout (el menú sigue disponible).

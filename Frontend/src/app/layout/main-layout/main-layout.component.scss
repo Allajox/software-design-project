@@ -185,9 +185,8 @@ $punto-movil: 860px;
   font-size: 0.7rem;
   font-weight: 600;
 
-  &[data-rol='ADMIN'] { background: #ede7f6; color: #4527a0; }
-  &[data-rol='ANALISTA_TRANSITO'] { background: #e3f0fd; color: #0b3d91; }
-  &[data-rol='CONSULTOR_PUBLICO'] { background: #e6f4ea; color: #1b5e20; }
+  background: #e3f0fd;
+  color: #0b3d91;
 }
 
 .btn-salir {

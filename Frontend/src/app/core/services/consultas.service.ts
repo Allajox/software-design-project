@@ -1,5 +1,5 @@
 import { Injectable, effect, inject, signal, untracked } from '@angular/core';
-import { ROLES_ANALISIS } from '../config/roles.config';
+import { PERMISOS } from '../config/permisos.config';
 import { AlmacenConsultas, ConsultaGuardada, ConsultaReciente } from '../models/consulta.models';
 import { Filtros } from '../models/siniestro.models';
 import { AuthService } from './auth.service';
@@ -24,8 +24,8 @@ export class ConsultasService {
   readonly guardadas = () => this._almacen().guardadas;
   readonly recientes = () => this._almacen().recientes;
 
-  /** ¿Este usuario puede usar el historial? (el Consultor Público no) */
-  readonly habilitado = () => this.auth.tieneRol(ROLES_ANALISIS);
+  /** ¿Esta cuenta puede usar el historial de consultas? */
+  readonly habilitado = () => this.auth.tiene(PERMISOS.consultasUsar);
 
   constructor() {
     // Al entrar otra persona, se cargan SUS consultas

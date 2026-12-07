@@ -2,12 +2,14 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { aCuentaPublica, aPeticion, errorDeGuardado } from './usuarios-api';
 
 describe('Cuentas del servidor: conversiones', () => {
-  it('la cuenta del servidor se muestra con la forma de la pantalla (sin último acceso, que el servidor no registra)', () => {
+  it('la cuenta del servidor se muestra con la forma de la pantalla (con el rol como identificador opaco y su nombre)', () => {
     const c = aCuentaPublica({
-      id: 4, nombre: 'Ana Ruiz', correo: 'ana@sivcr.go.cr', rol: 'ANALISTA_TRANSITO', activo: true, creadoEn: '2026-11-09T10:00:00Z',
+      id: 4, nombre: 'Ana Ruiz', correo: 'ana@sivcr.go.cr', rol: 'ANALISTA_TRANSITO', rolNombre: 'Analista de Tránsito',
+      activo: true, creadoEn: '2026-11-09T10:00:00Z',
     });
     expect(c).toEqual({
-      id: 4, nombre: 'Ana Ruiz', correo: 'ana@sivcr.go.cr', rol: 'ANALISTA_TRANSITO', activo: true, creadoEn: '2026-11-09T10:00:00Z', ultimoAcceso: null,
+      id: 4, nombre: 'Ana Ruiz', correo: 'ana@sivcr.go.cr', rol: 'ANALISTA_TRANSITO', rolNombre: 'Analista de Tránsito',
+      activo: true, creadoEn: '2026-11-09T10:00:00Z',
     });
     expect('contrasena' in c || 'clave' in c).toBe(false);
   });

@@ -2,6 +2,7 @@ package app;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.emptyString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -84,7 +85,12 @@ class AuthFlowIT {
                 .andExpect(jsonPath("$.usuario.id").value(9102))
                 .andExpect(jsonPath("$.usuario.nombre").value("Luis Analista"))
                 .andExpect(jsonPath("$.usuario.correo").value("luis.it@sivcr.test"))
-                .andExpect(jsonPath("$.usuario.rol").value("ANALISTA_TRANSITO")); // nombre del rol en el frontend
+                .andExpect(jsonPath("$.usuario.rolNombre").value("Analista de Tránsito"))
+                // el cliente recibe permisos, no el rol: el analista ve el dashboard pero no carga datos
+                .andExpect(jsonPath("$.usuario.permisos", hasItem("menu.ver")))
+                .andExpect(jsonPath("$.usuario.permisos", hasItem("dashboard.ver")))
+                .andExpect(jsonPath("$.usuario.permisos", not(hasItem("ingesta.cargar"))))
+                .andExpect(jsonPath("$.usuario.rol").doesNotExist());
     }
 
     @Test

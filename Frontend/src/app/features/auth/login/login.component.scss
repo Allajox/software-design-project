@@ -118,15 +118,3 @@ $pizarra-hover: #3a4b61;
   &:focus-visible { outline: 2px solid var(--azul-claro); outline-offset: 2px; }
   &:disabled { opacity: 0.6; cursor: not-allowed; }
 }
-
-.demo-box {
-  margin-top: 1.75rem;
-  padding: 0.8rem 1rem;
-  font-size: 0.82rem;
-  color: var(--gris);
-  background: #fff;
-  border: 1px solid var(--borde);
-  border-radius: 8px;
-
-  ul { margin: 0.4rem 0 0; padding-left: 1.1rem; }
-}

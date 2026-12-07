@@ -5,7 +5,7 @@ import { API_CONFIG } from '../config/api.config';
 import { CargaApi, FuenteApi, ReporteCalidadApi } from './modelos-api';
 
 /**
- * Ingesta de datos (solo ADMIN; el servidor lo verifica). La carga es SÍNCRONA: la respuesta llega cuando terminó
+ * Ingesta de datos (permiso de ingesta; el servidor lo verifica). La carga es SÍNCRONA: la respuesta llega cuando terminó
  * el procesamiento completo del archivo (el de COSEVI tiene unas 93 000 filas y puede tardar).
  * Una carga rechazada por su contenido (formato, columnas, duplicado) igual responde 200 con resultado FALLIDA y el
  * motivo en `mensaje`; los errores de uso (sin archivo, fuente inválida) responden 400.

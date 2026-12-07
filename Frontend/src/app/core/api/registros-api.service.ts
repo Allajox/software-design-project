@@ -22,7 +22,7 @@ export function parametroOrden(orden: OrdenApi | null): string | undefined {
 }
 
 /**
- * POST /api/records/search (ADMIN y ANALISTA). `pagina` empieza en 0.
+ * POST /api/records/search (permiso de registros). `pagina` empieza en 0.
  * Pedir la página 0 hace que el SERVIDOR anote la consulta en el historial del usuario: el frontend no la anota.
  */
 @Injectable({ providedIn: 'root' })

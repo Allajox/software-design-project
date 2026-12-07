@@ -96,8 +96,8 @@ Se crean con el perfil `dev`, que es el predeterminado de `compose.yml`.
 | Analista de Tránsito | `analista@sivcr.go.cr` | `Analista123` |
 | Consultor Público | `consultor@sivcr.go.cr` | `Consulta123` |
 
-- Administrador y analista entran al dashboard; el consultor solo ve la vista pública. «Ingresar sin Credenciales» abre esa misma vista sin sesión.
-- Solo el administrador ve «Usuarios y Configuración» (cuentas, pesos del ISS y condiciones adversas) y puede cargar datos.
+- Qué puede hacer cada cuenta lo decide solo el backend: `model/AccessPolicy.java` es la única tabla rol → permisos y el login devuelve la lista de permisos. El frontend no conoce los roles; arma menú, rutas y botones con esos permisos y pide el catálogo de roles a `GET /api/users/roles`.
+- «Ingresar sin Credenciales» abre la vista pública sin sesión.
 - **Solo para desarrollo.** En cualquier entorno accesible desde fuera usa `SPRING_PROFILES_ACTIVE=prod`: no se crea ninguna cuenta, el primer administrador se inserta a mano en la base y el resto se crea desde «Usuarios y Configuración».
 
 ## Datos

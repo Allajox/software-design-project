@@ -53,7 +53,7 @@
         <div class="campo">
           <label for="nuevo-rol">Rol</label>
           <select id="nuevo-rol" [value]="nuevoRol()" (change)="nuevoRol.set($any($event.target).value)">
-            @for (r of roles; track r) { <option [value]="r" [selected]="nuevoRol() === r">{{ etiqueta[r] }}</option> }
+            @for (r of cuentasApi.roles(); track r.id) { <option [value]="r.id" [selected]="nuevoRol() === r.id">{{ r.nombre }}</option> }
           </select>
           @if (erroresNuevo().rol) { <p class="error" role="alert">{{ erroresNuevo().rol }}</p> }
         </div>
@@ -172,11 +172,11 @@
 
   <!-- ===== Resumen de cuentas ===== -->
   <ul class="resumen" aria-label="Resumen de cuentas">
-    @for (r of roles; track r) {
+    @for (r of resumen().activasPorRol; track r.id) {
       <li class="mini-kpi">
-        <span class="rol" [attr.data-rol]="r">{{ etiqueta[r] }}</span>
-        <span class="cifra">{{ resumen().activasPorRol[r] }}</span>
-        <span class="detalle">{{ resumen().activasPorRol[r] === 1 ? 'cuenta activa' : 'cuentas activas' }}</span>
+        <span class="rol">{{ r.nombre }}</span>
+        <span class="cifra">{{ r.activas }}</span>
+        <span class="detalle">{{ r.activas === 1 ? 'cuenta activa' : 'cuentas activas' }}</span>
       </li>
     }
     <li class="mini-kpi">
@@ -210,7 +210,7 @@
           <label for="f-rol">Rol</label>
           <select id="f-rol" [value]="filtro().rol" (change)="cambiarRol($any($event.target).value)">
             <option value="">Todos los roles</option>
-            @for (r of roles; track r) { <option [value]="r" [selected]="filtro().rol === r">{{ etiqueta[r] }}</option> }
+            @for (r of cuentasApi.roles(); track r.id) { <option [value]="r.id" [selected]="filtro().rol === r.id">{{ r.nombre }}</option> }
           </select>
         </div>
         <div class="campo-filtro">
@@ -268,7 +268,7 @@
                     </div>
                   </div>
                 </td>
-                <td role="cell" data-label="Rol"><span class="rol" [attr.data-rol]="f.rol">{{ f.rolEtiqueta }}</span></td>
+                <td role="cell" data-label="Rol"><span class="rol">{{ f.rolNombre }}</span></td>
                 <td role="cell" data-label="Estado">
                   <span class="estado" [class.apagado]="!f.activo">
                     <app-icon [name]="f.activo ? 'aplicar' : 'cerrar'" />
@@ -311,7 +311,7 @@
   [abierto]="dialogoAbierto()"
   [cuenta]="cuentaEnEdicion()"
   [idActual]="idActual()"
-  [cuentas]="cuentasApi.cuentas()"
+  [roles]="cuentasApi.roles()"
   [guardador]="guardador"
   (guardado)="alGuardar($event)"
   (cerrar)="dialogoAbierto.set(false)"

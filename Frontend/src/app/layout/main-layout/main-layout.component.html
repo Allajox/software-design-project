@@ -65,7 +65,7 @@
           <div class="avatar" aria-hidden="true">{{ iniciales() }}</div>
           <div class="usuario-datos">
             <span class="usuario-nombre">{{ u.nombre }}</span>
-            <span class="rol" [attr.data-rol]="u.rol">{{ etiquetaRol() }}</span>
+            <span class="rol">{{ u.rolNombre }}</span>
           </div>
         }
         <button type="button" class="btn-salir" (click)="cerrarSesion()">

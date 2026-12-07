@@ -3,7 +3,6 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { API_CONFIG } from '../../core/config/api.config';
-import { RolUsuario } from '../../core/models/auth.models';
 import { PublicoComponent } from './publico.component';
 
 const resumen = {
@@ -18,9 +17,12 @@ describe('PublicoComponent (Ingresar sin Credenciales)', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<PublicoComponent>;
   const html = () => fixture.nativeElement as HTMLElement;
-  const abrir = async (rol: RolUsuario | null) => {
-    if (rol) {
-      localStorage.setItem('sivcr_session', JSON.stringify({ token: 't', usuario: { id: 5, nombre: 'Carla Consultora', correo: 'carla@sivcr.go.cr', rol } }));
+  /** `permisos` null = sin sesión */
+  const abrir = async (permisos: string[] | null) => {
+    if (permisos) {
+      localStorage.setItem('sivcr_session', JSON.stringify({
+        token: 't', usuario: { id: 5, nombre: 'Carla Consultora', correo: 'carla@sivcr.go.cr', rolNombre: 'Cuenta de prueba', permisos },
+      }));
     }
     await TestBed.configureTestingModule({
       imports: [PublicoComponent],
@@ -48,20 +50,20 @@ describe('PublicoComponent (Ingresar sin Credenciales)', () => {
     expect(html().textContent).not.toContain('Cerrar sesión');
   });
 
-  it('el consultor público ve su nombre y puede cerrar sesión, pero no tiene panel al que volver', async () => {
-    await abrir('CONSULTOR_PUBLICO');
+  it('quien solo tiene la vista pública ve su nombre y puede cerrar sesión, pero no tiene panel al que volver', async () => {
+    await abrir(['publico.ver']);
     expect(html().querySelector('.acceso')?.textContent).toContain('Sesión de Carla Consultora');
     expect(html().querySelector('.acceso a[href="/dashboard"]')).toBeNull();
     expect(html().textContent).not.toContain('Ingresar al sistema');
   });
 
-  it('quien tiene dashboard (analista) puede volver a él desde la vista pública', async () => {
-    await abrir('ANALISTA_TRANSITO');
+  it('quien tiene dashboard puede volver a él desde la vista pública', async () => {
+    await abrir(['menu.ver', 'publico.ver', 'dashboard.ver']);
     expect(html().querySelector('.acceso a[href="/dashboard"]')?.textContent).toContain('Ir al panel de indicadores');
   });
 
   it('«Cerrar sesión» cierra la sesión (también en el servidor) y lleva al login', async () => {
-    await abrir('CONSULTOR_PUBLICO');
+    await abrir(['publico.ver']);
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     html().querySelector<HTMLButtonElement>('.acceso button')!.click();
     expect(http.expectOne(`${API_CONFIG.baseUrl}/auth/logout`).request.method).toBe('POST');

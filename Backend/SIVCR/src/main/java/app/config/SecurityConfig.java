@@ -6,7 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
-import model.managers.AuthManager;
+import model.facades.UserFacade;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -30,9 +30,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Seguridad: API sin sesión de servidor donde cada petición lleva "Authorization: Bearer <token>", emitido por
- * POST /api/auth/login (AuthManager). Solo son públicos el login y la vista pública de agregados nacionales
+ * POST /api/auth/login (UserFacade). Solo son públicos el login y la vista pública de agregados nacionales
  * (GET /api/public/summary, "Ingresar sin credenciales", HU 18/19); todo lo demás exige un token vigente, y los permisos
- * por rol los aplican los @PreAuthorize de cada controlador (se verifican en el servidor; el guard de Angular es
+ * por permiso los aplican los @PreAuthorize de cada controlador (se verifican en el servidor; el guard de Angular es
  * comodidad).
  *
  * CSRF queda desactivado porque la autenticación va en una cabecera que el navegador no agrega solo (no en una
@@ -43,7 +43,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, AuthManager auth) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, UserFacade usuarios) throws Exception {
         http.cors(Customizer.withDefaults())
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -53,7 +53,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/public/summary").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)));
-        http.addFilterBefore(new TokenAuthenticationFilter(auth), UsernamePasswordAuthenticationFilter.class);
+        http.addFilterBefore(new TokenAuthenticationFilter(usuarios), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 
@@ -74,17 +74,17 @@ public class SecurityConfig {
 
     /**
      * Convierte "Authorization: Bearer <token>" en el usuario autenticado: el principal es el User (con su id de app_user)
-     * y la autoridad es ROLE_<rol>. Un token ausente o inválido NO rechaza la petición aquí: la deja anónima y es la regla
+     * y las autoridades son los permisos de su rol (AccessPolicy), nunca el rol mismo. Un token ausente o inválido NO rechaza la petición aquí: la deja anónima y es la regla
      * de la cadena (authenticated()) la que responde 401. No es un @Component a propósito: así Spring Boot no lo
      * registra además como filtro suelto del servlet.
      */
     static final class TokenAuthenticationFilter extends OncePerRequestFilter {
 
         private static final String PREFIJO = "Bearer ";
-        private final AuthManager auth;
+        private final UserFacade usuarios;
 
-        TokenAuthenticationFilter(AuthManager auth) {
-            this.auth = auth;
+        TokenAuthenticationFilter(UserFacade usuarios) {
+            this.usuarios = usuarios;
         }
 
         @Override
@@ -94,9 +94,9 @@ public class SecurityConfig {
             if (SecurityContextHolder.getContext().getAuthentication() == null && cabecera != null
                     && cabecera.regionMatches(true, 0, PREFIJO, 0, PREFIJO.length())) {
                 String token = cabecera.substring(PREFIJO.length()).strip();
-                auth.usuarioDe(token).ifPresent(u -> SecurityContextHolder.getContext().setAuthentication(
-                        new UsernamePasswordAuthenticationToken(u, token,
-                                List.of(new SimpleGrantedAuthority("ROLE_" + u.rol())))));
+                usuarios.identificar(token).ifPresent(i -> SecurityContextHolder.getContext().setAuthentication(
+                        new UsernamePasswordAuthenticationToken(i.usuario(), token,
+                                i.permisos().stream().map(SimpleGrantedAuthority::new).toList())));
             }
             chain.doFilter(request, response);
         }

@@ -35,7 +35,7 @@ export class PanelFiltrosComponent implements OnInit {
   private readonly consultas = inject(ConsultasService);
   private readonly avisos = inject(AvisosService);
 
-  /** Guardar consultas es para quienes analizan (el Consultor Público no) */
+  /** Guardar consultas es para quien tiene el permiso de consultas */
   protected readonly puedeGuardar = this.consultas.habilitado;
   protected readonly dialogoGuardar = signal(false);
 

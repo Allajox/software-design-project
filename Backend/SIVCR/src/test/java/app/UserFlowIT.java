@@ -1,5 +1,6 @@
 package app;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -96,6 +97,16 @@ class UserFlowIT {
     }
 
     @Test
+    void elAdministradorVeLosRolesQueSePuedenAsignarYNadieMas() throws Exception {
+        mvc.perform(get("/api/users/roles")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/users/roles").header("Authorization", analista)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/users/roles").header("Authorization", admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[?(@.id=='CONSULTOR_PUBLICO')].porDefecto").value(true))
+                .andExpect(jsonPath("$[?(@.id=='ADMIN')].porDefecto").value(false));
+    }
+
+    @Test
     void soloLaAdministracionPuedeGestionarUsuarios() throws Exception {
         mvc.perform(get("/api/users")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/users").header("Authorization", analista)).andExpect(status().isForbidden());
@@ -128,7 +139,8 @@ class UserFlowIT {
         // y con esa cuenta se entra de verdad, con el rol que se le dio
         intentarLogin("carla@usuarios-it.test", "Clave-Carla-1").andExpect(status().isOk())
                 .andExpect(jsonPath("$.usuario.id").value(id))
-                .andExpect(jsonPath("$.usuario.rol").value("CONSULTOR_PUBLICO"));
+                .andExpect(jsonPath("$.usuario.rolNombre").value("Consultor Público"))
+                .andExpect(jsonPath("$.usuario.permisos", contains("publico.ver")));
     }
 
     @Test
@@ -173,7 +185,7 @@ class UserFlowIT {
                 .andExpect(jsonPath("$.rol").value("CONSULTOR_PUBLICO"));
         // contraseña vacía = la misma de antes; el correo nuevo ya es el de entrada
         intentarLogin("luis.nuevo@usuarios-it.test", "Clave-Luis-1").andExpect(status().isOk())
-                .andExpect(jsonPath("$.usuario.rol").value("CONSULTOR_PUBLICO"));
+                .andExpect(jsonPath("$.usuario.rolNombre").value("Consultor Público"));
         intentarLogin("luis@usuarios-it.test", "Clave-Luis-1").andExpect(status().isUnauthorized());
         // la sesión que tenía abierta se cerró: con el rol nuevo debe volver a entrar
         mvc.perform(get("/api/queries/history").header("Authorization", tokenDeLuis)).andExpect(status().isUnauthorized());

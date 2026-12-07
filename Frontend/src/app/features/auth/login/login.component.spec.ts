@@ -3,7 +3,6 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { API_CONFIG } from '../../../core/config/api.config';
-import { RolUsuario } from '../../../core/models/auth.models';
 import { AuthService } from '../../../core/services/auth.service';
 import { LoginComponent } from './login.component';
 
@@ -21,7 +20,10 @@ describe('LoginComponent (login de Figma)', () => {
     html().querySelector('form')!.dispatchEvent(new Event('submit'));
     fixture.detectChanges();
   };
-  const respuesta = (rol: RolUsuario) => ({ token: 't-1', usuario: { id: 1, nombre: 'Ana', correo: 'ana@sivcr.go.cr', rol } });
+  const respuesta = (permisos: string[]) => ({
+    token: 't-1', usuario: { id: 1, nombre: 'Ana', correo: 'ana@sivcr.go.cr', rolNombre: 'Cuenta de prueba', permisos },
+  });
+  const CON_DASHBOARD = ['menu.ver', 'publico.ver', 'dashboard.ver'];
   const crear = async (returnUrl: string | null = null) => {
     await TestBed.configureTestingModule({
       imports: [LoginComponent],
@@ -36,14 +38,9 @@ describe('LoginComponent (login de Figma)', () => {
     fixture.detectChanges();
   };
 
-  const useMockOriginal = API_CONFIG.useMock;
-  beforeEach(() => {
-    API_CONFIG.useMock = false;
-    localStorage.clear();
-  });
+  beforeEach(() => localStorage.clear());
   afterEach(() => {
     http.verify();
-    API_CONFIG.useMock = useMockOriginal;
     localStorage.clear();
   });
 
@@ -64,7 +61,7 @@ describe('LoginComponent (login de Figma)', () => {
     expect(enlace.getAttribute('href')).toBe('/publico');
   });
 
-  it('con el servidor real no muestra las cuentas de prueba del navegador', async () => {
+  it('no muestra cuentas de prueba', async () => {
     await crear();
     expect(html().querySelector('.demo-box')).toBeNull();
     expect(html().textContent).not.toContain('Admin123');
@@ -96,20 +93,20 @@ describe('LoginComponent (login de Figma)', () => {
     const r = http.expectOne(`${API_CONFIG.baseUrl}/auth/login`);
     expect(r.request.body).toEqual({ correo: 'ana@sivcr.go.cr', contrasena: 'Clave1234' });
     expect(html().querySelector<HTMLButtonElement>('button[type=submit]')?.disabled).toBe(true); // evita doble envío
-    r.flush(respuesta('ADMIN'));
+    r.flush(respuesta(CON_DASHBOARD));
     expect(TestBed.inject(AuthService).estaAutenticado()).toBe(true);
   });
 
   it.each([
-    ['ADMIN', '/dashboard'],
-    ['ANALISTA_TRANSITO', '/dashboard'],
-    ['CONSULTOR_PUBLICO', '/publico'],
-  ] as const)('después de ingresar, el rol %s llega a %s', async (rol, destino) => {
+    ['con menú y dashboard', ['menu.ver', 'publico.ver', 'dashboard.ver'], '/dashboard'],
+    ['con menú pero sin opciones', ['menu.ver'], '/'],
+    ['solo con vista pública', ['publico.ver'], '/publico'],
+  ] as const)('después de ingresar, una cuenta %s llega a %s', async (_caso, permisos, destino) => {
     await crear();
     escribir('correo', 'ana@sivcr.go.cr');
     escribir('contrasena', 'Clave1234');
     enviar();
-    http.expectOne(`${API_CONFIG.baseUrl}/auth/login`).flush(respuesta(rol));
+    http.expectOne(`${API_CONFIG.baseUrl}/auth/login`).flush(respuesta([...permisos]));
     expect(navegar).toHaveBeenCalledWith(destino);
   });
 
@@ -118,7 +115,7 @@ describe('LoginComponent (login de Figma)', () => {
     escribir('correo', 'ana@sivcr.go.cr');
     escribir('contrasena', 'Clave1234');
     enviar();
-    http.expectOne(`${API_CONFIG.baseUrl}/auth/login`).flush(respuesta('ADMIN'));
+    http.expectOne(`${API_CONFIG.baseUrl}/auth/login`).flush(respuesta(CON_DASHBOARD));
     expect(navegar).toHaveBeenCalledWith('/registros');
   });
 
@@ -127,7 +124,7 @@ describe('LoginComponent (login de Figma)', () => {
     escribir('correo', 'ana@sivcr.go.cr');
     escribir('contrasena', 'Clave1234');
     enviar();
-    http.expectOne(`${API_CONFIG.baseUrl}/auth/login`).flush(respuesta('ADMIN'));
+    http.expectOne(`${API_CONFIG.baseUrl}/auth/login`).flush(respuesta(CON_DASHBOARD));
     expect(navegar).toHaveBeenCalledWith('/dashboard');
   });
 
@@ -140,6 +137,20 @@ describe('LoginComponent (login de Figma)', () => {
     fixture.detectChanges();
     expect(html().querySelector('.alert')?.textContent).toContain('Correo o contraseña incorrectos.');
     expect(html().querySelector<HTMLButtonElement>('button[type=submit]')?.disabled).toBe(false);
+    expect(navegar).not.toHaveBeenCalled();
+  });
+
+  it('si el servidor es de una versión anterior (sin permisos) lo dice y no abre la sesión', async () => {
+    await crear();
+    escribir('correo', 'ana@sivcr.go.cr');
+    escribir('contrasena', 'Clave1234');
+    enviar();
+    http.expectOne(`${API_CONFIG.baseUrl}/auth/login`).flush({
+      token: 't', usuario: { id: 1, nombre: 'Ana', correo: 'ana@sivcr.go.cr', rol: 'ADMIN' },
+    });
+    fixture.detectChanges();
+    expect(html().querySelector('.alert')?.textContent).toContain('versión anterior');
+    expect(TestBed.inject(AuthService).estaAutenticado()).toBe(false);
     expect(navegar).not.toHaveBeenCalled();
   });
 

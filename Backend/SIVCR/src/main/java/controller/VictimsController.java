@@ -1,5 +1,6 @@
 package controller;
 
+import enums.Permission;
 import model.FilterCriteria;
 import model.PerfilVictimas;
 import model.managers.FilterManager;
@@ -11,12 +12,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Perfil de víctimas y riesgo. Solo recibe, delega en FilterManager y responde. Los roles se verifican aquí, en el
- * servidor (mismo supuesto que RecordsController: ADMIN y ANALISTA).
+ * Perfil de víctimas y riesgo. Solo recibe, delega en FilterManager y responde. El permiso (registros.ver) se verifica
+ * aquí, en el servidor (el mismo que RecordsController).
  */
 @RestController
 @RequestMapping("/api/victims")
-@PreAuthorize("hasAnyRole('ADMIN', 'ANALISTA')")
+@PreAuthorize("hasAuthority('" + Permission.Codes.REGISTROS_VER + "')")
 public class VictimsController {
 
     private final FilterManager filterManager;

@@ -43,7 +43,7 @@ const panel = {
 describe('DashboardComponent (Panel de indicadores)', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<DashboardComponent>;
-  let rol: boolean;
+  let puede: boolean;
   let descargas: string[];
 
   const html = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -83,13 +83,13 @@ describe('DashboardComponent (Panel de indicadores)', () => {
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
       descargas.push(this.download);
     });
-    rol = true;
+    puede = true;
     ultimaQuery = new URLSearchParams();
     await TestBed.configureTestingModule({
       imports: [DashboardComponent],
       providers: [
         provideHttpClient(), provideHttpClientTesting(),
-        { provide: AuthService, useValue: { tieneRol: () => rol } },
+        { provide: AuthService, useValue: { tiene: () => puede } },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -278,8 +278,8 @@ describe('DashboardComponent (Panel de indicadores)', () => {
     await estable();
   });
 
-  it('quien no analiza (consultor público) no ve «Guardar filtros»', async () => {
-    rol = false;
+  it('quien no tiene el permiso de consultas no ve «Guardar filtros»', async () => {
+    puede = false;
     fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
     await responder();

@@ -1,41 +1,46 @@
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
-import { ROLES_ANALISIS, ROLES_DASHBOARD, SOLO_ADMIN, rutaInicial } from '../config/roles.config';
-import { RolUsuario } from '../models/auth.models';
+import { PERMISOS, rutaInicial } from '../config/permisos.config';
 import { AuthService } from '../services/auth.service';
-import { authGuard, guestGuard, roleGuard } from './auth.guard';
+import { AvisosService } from '../services/avisos.service';
+import { authGuard, guestGuard, permisoGuard } from './auth.guard';
 
-describe('Rutas por rol', () => {
+describe('Rutas por permiso', () => {
   let auth: AuthService;
-  const ejecutar = (guard: ReturnType<typeof roleGuard> | typeof authGuard | typeof guestGuard, url = '/usuarios') =>
+  const ejecutar = (guard: ReturnType<typeof permisoGuard> | typeof authGuard | typeof guestGuard, url = '/usuarios') =>
     TestBed.runInInjectionContext(() =>
       guard({} as ActivatedRouteSnapshot, { url } as RouterStateSnapshot),
     ) as boolean | UrlTree;
   const comoUrl = (r: boolean | UrlTree) => (r instanceof UrlTree ? r.toString() : r);
-  /** Simula una sesión abierta sin pasar por el servidor */
-  const conSesion = (rol: RolUsuario) =>
-    localStorage.setItem('sivcr_session', JSON.stringify({ token: 't', usuario: { id: 1, nombre: 'X', correo: 'x@sivcr.go.cr', rol } }));
+  /** Simula una sesión abierta, con los permisos que entregó el servidor, sin pasar por él */
+  const conSesion = (permisos: string[]) =>
+    localStorage.setItem('sivcr_session', JSON.stringify({
+      token: 't', usuario: { id: 1, nombre: 'X', correo: 'x@sivcr.go.cr', rolNombre: 'Cuenta de prueba', permisos },
+    }));
   const arrancar = () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideRouter([])] });
     auth = TestBed.inject(AuthService);
   };
+  const PUBLICA = [PERMISOS.publicoVer];
+  const ANALISIS = [PERMISOS.menuVer, PERMISOS.publicoVer, PERMISOS.dashboardVer];
+  const SOLO_MENU = [PERMISOS.menuVer];
+  const TODO = Object.values(PERMISOS);
 
   beforeEach(() => localStorage.clear());
   afterEach(() => localStorage.clear());
 
   describe('rutaInicial', () => {
-    it('el administrador y el analista empiezan en el dashboard; el consultor público, en la vista pública', () => {
-      expect(rutaInicial('ADMIN')).toBe('/dashboard');
-      expect(rutaInicial('ANALISTA_TRANSITO')).toBe('/dashboard');
-      expect(rutaInicial('CONSULTOR_PUBLICO')).toBe('/publico');
+    it('con menú y dashboard empieza en el dashboard; con menú solo, en la raíz; sin menú, en la vista pública', () => {
+      expect(rutaInicial(TODO)).toBe('/dashboard');
+      expect(rutaInicial(ANALISIS)).toBe('/dashboard');
+      expect(rutaInicial(SOLO_MENU)).toBe('/');
+      expect(rutaInicial(PUBLICA)).toBe('/publico');
+      // el dashboard sin acceso al menú no se puede abrir (vive dentro del menú): queda la vista pública
+      expect(rutaInicial([PERMISOS.publicoVer, PERMISOS.dashboardVer])).toBe('/publico');
+      expect(rutaInicial([])).toBe('/publico');
       expect(rutaInicial(undefined)).toBe('/publico');
-    });
-
-    it('con el servidor conectado el dashboard es de los roles de análisis (el servidor niega /dashboard al consultor)', () => {
-      expect([...ROLES_DASHBOARD].sort()).toEqual([...ROLES_ANALISIS].sort());
-      expect(ROLES_DASHBOARD).not.toContain('CONSULTOR_PUBLICO');
     });
   });
 
@@ -46,7 +51,7 @@ describe('Rutas por rol', () => {
     });
 
     it('con sesión deja pasar', () => {
-      conSesion('ADMIN');
+      conSesion(TODO);
       arrancar();
       expect(ejecutar(authGuard)).toBe(true);
     });
@@ -58,32 +63,60 @@ describe('Rutas por rol', () => {
       expect(ejecutar(guestGuard, '/login')).toBe(true);
     });
 
-    it('con sesión lleva a la pantalla inicial de cada rol', () => {
-      conSesion('ANALISTA_TRANSITO');
+    it('con sesión lleva a la pantalla inicial que le corresponde por sus permisos', () => {
+      conSesion(ANALISIS);
       arrancar();
       expect(comoUrl(ejecutar(guestGuard, '/login'))).toBe('/dashboard');
 
-      conSesion('CONSULTOR_PUBLICO');
+      conSesion(SOLO_MENU);
+      arrancar();
+      expect(comoUrl(ejecutar(guestGuard, '/login'))).toBe('/');
+
+      conSesion(PUBLICA);
       arrancar();
       expect(comoUrl(ejecutar(guestGuard, '/login'))).toBe('/publico');
     });
   });
 
-  describe('roleGuard', () => {
-    it('deja pasar al rol permitido', () => {
-      conSesion('ADMIN');
+  describe('permisoGuard', () => {
+    it('deja pasar a quien tiene el permiso', () => {
+      conSesion(TODO);
       arrancar();
-      expect(ejecutar(roleGuard(SOLO_ADMIN))).toBe(true);
+      expect(ejecutar(permisoGuard(PERMISOS.usuariosAdministrar))).toBe(true);
     });
 
-    it('un rol sin acceso vuelve a su pantalla inicial: analista al dashboard, consultor a la vista pública', () => {
-      conSesion('ANALISTA_TRANSITO');
+    it('quien no lo tiene vuelve a su pantalla inicial y se le avisa', () => {
+      conSesion(ANALISIS);
       arrancar();
-      expect(comoUrl(ejecutar(roleGuard(SOLO_ADMIN)))).toBe('/dashboard');
+      const avisos = TestBed.inject(AvisosService);
+      const info = vi.spyOn(avisos, 'info');
+      expect(comoUrl(ejecutar(permisoGuard(PERMISOS.usuariosAdministrar)))).toBe('/dashboard');
+      expect(info).toHaveBeenCalledTimes(1);
 
-      conSesion('CONSULTOR_PUBLICO');
+      conSesion(PUBLICA);
       arrancar();
-      expect(comoUrl(ejecutar(roleGuard(ROLES_DASHBOARD)))).toBe('/publico');
+      expect(comoUrl(ejecutar(permisoGuard(PERMISOS.dashboardVer)))).toBe('/publico');
+    });
+
+    it('el permiso de menú es el de entrada al layout: sin él no se pasa, con él solo se entra al menú', () => {
+      conSesion(PUBLICA);
+      arrancar();
+      expect(comoUrl(ejecutar(permisoGuard(PERMISOS.menuVer)))).toBe('/publico');
+
+      conSesion(SOLO_MENU);
+      arrancar();
+      expect(ejecutar(permisoGuard(PERMISOS.menuVer))).toBe(true);
+      // con menu.ver y nada más, ninguna pantalla se abre: cada una pide su propio permiso
+      expect(comoUrl(ejecutar(permisoGuard(PERMISOS.dashboardVer)))).toBe('/');
+      expect(comoUrl(ejecutar(permisoGuard(PERMISOS.usuariosAdministrar)))).toBe('/');
+    });
+
+    it('no importa cómo se llame el rol de la cuenta: solo cuentan los permisos', () => {
+      localStorage.setItem('sivcr_session', JSON.stringify({
+        token: 't', usuario: { id: 1, nombre: 'X', correo: 'x@sivcr.go.cr', rolNombre: 'Administrador', permisos: PUBLICA },
+      }));
+      arrancar();
+      expect(comoUrl(ejecutar(permisoGuard(PERMISOS.usuariosAdministrar)))).toBe('/publico');
     });
   });
 });

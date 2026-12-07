@@ -3,7 +3,7 @@ import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@a
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ConfiguracionApi } from '../../core/api/configuracion-api';
-import { UsuarioApi } from '../../core/api/usuarios-api';
+import { RolApi, UsuarioApi } from '../../core/api/usuarios-api';
 import { API_CONFIG } from '../../core/config/api.config';
 import { AvisosService } from '../../core/services/avisos.service';
 import { imitarDialogoNativo } from '../../shared/testing/dialogo-jsdom';
@@ -12,14 +12,18 @@ import { UsuariosApiComponent } from './usuarios-api.component';
 const config: ConfiguracionApi = {
   wFallecido: 10, wHeridoGrave: 5, wHeridoLeve: 1, climaAdverso: ['LLUVIA'], calzadaAdversa: ['MOJADA'],
 };
-const ana: UsuarioApi = { id: 1, nombre: 'Ana Admin', correo: 'ana@sivcr.go.cr', rol: 'ADMIN', activo: true, creadoEn: '2026-11-01T12:00:00Z' };
-const luis: UsuarioApi = { id: 2, nombre: 'Luis Analista', correo: 'luis@sivcr.go.cr', rol: 'ANALISTA_TRANSITO', activo: true, creadoEn: '2026-11-02T12:00:00Z' };
-const carla: UsuarioApi = { id: 3, nombre: 'Carla Consultora', correo: 'carla@sivcr.go.cr', rol: 'CONSULTOR_PUBLICO', activo: false, creadoEn: '2026-11-03T12:00:00Z' };
+const roles: RolApi[] = [
+  { id: 'ADMIN', nombre: 'Administrador', descripcion: 'Lo gestiona todo.', porDefecto: false },
+  { id: 'ANALISTA_TRANSITO', nombre: 'Analista de Tránsito', descripcion: 'Analiza siniestros.', porDefecto: false },
+  { id: 'CONSULTOR_PUBLICO', nombre: 'Consultor Público', descripcion: 'Solo la vista pública.', porDefecto: true },
+];
+const ana: UsuarioApi = { id: 1, nombre: 'Ana Admin', correo: 'ana@sivcr.go.cr', rol: 'ADMIN', rolNombre: 'Administrador', activo: true, creadoEn: '2026-11-01T12:00:00Z' };
+const luis: UsuarioApi = { id: 2, nombre: 'Luis Analista', correo: 'luis@sivcr.go.cr', rol: 'ANALISTA_TRANSITO', rolNombre: 'Analista de Tránsito', activo: true, creadoEn: '2026-11-02T12:00:00Z' };
+const carla: UsuarioApi = { id: 3, nombre: 'Carla Consultora', correo: 'carla@sivcr.go.cr', rol: 'CONSULTOR_PUBLICO', rolNombre: 'Consultor Público', activo: false, creadoEn: '2026-11-03T12:00:00Z' };
 
 describe('UsuariosApiComponent (Usuarios y Configuración)', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<UsuariosApiComponent>;
-  const useMockOriginal = API_CONFIG.useMock;
   const url = (ruta: string) => `${API_CONFIG.baseUrl}${ruta}`;
   const html = () => fixture.nativeElement as HTMLElement;
   /** Deja pasar las promesas (las peticiones se esperan con firstValueFrom) y refresca la vista */
@@ -48,7 +52,7 @@ describe('UsuariosApiComponent (Usuarios y Configuración)', () => {
 
   /** Crea la pantalla y responde lo que pide al abrir (configuración y cuentas) */
   const abrir = async (cuentas: UsuarioApi[] = [ana, luis, carla], cfg: ConfiguracionApi = config) => {
-    localStorage.setItem('sivcr_session', JSON.stringify({ token: 't', usuario: { id: 1, nombre: 'Ana Admin', correo: 'ana@sivcr.go.cr', rol: 'ADMIN' } }));
+    localStorage.setItem('sivcr_session', JSON.stringify({ token: 't', usuario: { id: 1, nombre: 'Ana Admin', correo: 'ana@sivcr.go.cr', rolNombre: 'Administrador', permisos: ['usuarios.administrar'] } }));
     await TestBed.configureTestingModule({
       imports: [UsuariosApiComponent],
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
@@ -57,18 +61,17 @@ describe('UsuariosApiComponent (Usuarios y Configuración)', () => {
     fixture = TestBed.createComponent(UsuariosApiComponent);
     fixture.detectChanges();
     http.expectOne(url('/config')).flush(cfg);
+    http.expectOne(url('/users/roles')).flush(roles);
     http.expectOne(url('/users')).flush(cuentas);
     await estable();
   };
 
   beforeEach(() => {
-    API_CONFIG.useMock = false;
     localStorage.clear();
     imitarDialogoNativo();
   });
   afterEach(() => {
     http.verify();
-    API_CONFIG.useMock = useMockOriginal;
     localStorage.clear();
   });
 
@@ -206,7 +209,7 @@ describe('UsuariosApiComponent (Usuarios y Configuración)', () => {
       guardarDefinicion().click();
       http.expectOne(url('/config')).flush({ mensaje: 'No tiene permiso para esta acción.' }, { status: 403, statusText: 'Forbidden' });
       await estable();
-      expect(columna('#titulo-adversas').querySelector('.error.general')?.textContent).toContain('Su rol no tiene permiso');
+      expect(columna('#titulo-adversas').querySelector('.error.general')?.textContent).toContain('Su cuenta no tiene permiso');
       expect(columna('#titulo-pesos').querySelector('.error.general')).toBeNull();
       expect(marcador('NEBLINA').checked).toBe(true);
     });
@@ -217,7 +220,7 @@ describe('UsuariosApiComponent (Usuarios y Configuración)', () => {
     });
 
     it('si no se puede leer la configuración, lo dice y permite reintentar', async () => {
-      localStorage.setItem('sivcr_session', JSON.stringify({ token: 't', usuario: { id: 1, nombre: 'Ana Admin', correo: 'ana@sivcr.go.cr', rol: 'ADMIN' } }));
+      localStorage.setItem('sivcr_session', JSON.stringify({ token: 't', usuario: { id: 1, nombre: 'Ana Admin', correo: 'ana@sivcr.go.cr', rolNombre: 'Administrador', permisos: ['usuarios.administrar'] } }));
       await TestBed.configureTestingModule({
         imports: [UsuariosApiComponent],
         providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
@@ -226,6 +229,7 @@ describe('UsuariosApiComponent (Usuarios y Configuración)', () => {
       fixture = TestBed.createComponent(UsuariosApiComponent);
       fixture.detectChanges();
       http.expectOne(url('/config')).error(new ProgressEvent('error'), { status: 0 });
+      http.expectOne(url('/users/roles')).flush(roles);
       http.expectOne(url('/users')).flush([ana]);
       await estable();
       expect(texto()).toContain('No se pudo conectar con el servidor');
@@ -420,7 +424,7 @@ describe('UsuariosApiComponent (Usuarios y Configuración)', () => {
     });
 
     it('si no se pueden leer las cuentas, lo dice y permite reintentar', async () => {
-      localStorage.setItem('sivcr_session', JSON.stringify({ token: 't', usuario: { id: 1, nombre: 'Ana Admin', correo: 'ana@sivcr.go.cr', rol: 'ADMIN' } }));
+      localStorage.setItem('sivcr_session', JSON.stringify({ token: 't', usuario: { id: 1, nombre: 'Ana Admin', correo: 'ana@sivcr.go.cr', rolNombre: 'Administrador', permisos: ['usuarios.administrar'] } }));
       await TestBed.configureTestingModule({
         imports: [UsuariosApiComponent],
         providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
@@ -429,11 +433,13 @@ describe('UsuariosApiComponent (Usuarios y Configuración)', () => {
       fixture = TestBed.createComponent(UsuariosApiComponent);
       fixture.detectChanges();
       http.expectOne(url('/config')).flush(config);
+      http.expectOne(url('/users/roles')).flush(roles);
       http.expectOne(url('/users')).flush({}, { status: 500, statusText: 'Server Error' });
       await estable();
       expect(texto()).toContain('El servidor tuvo un error interno');
 
       boton(html().querySelector('.cuentas')!, /Reintentar/).click();
+      http.expectOne(url('/users/roles')).flush(roles);
       http.expectOne(url('/users')).flush([ana]);
       await estable();
       expect(html().querySelectorAll('tbody tr')).toHaveLength(1);

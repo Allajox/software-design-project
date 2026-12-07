@@ -1,17 +1,14 @@
-import { TODOS_LOS_ROLES } from '../config/roles.config';
-import { CuentaPublica } from './usuarios.models';
-import { crearAlmacenInicial, adminDemo } from './semilla';
+import { CuentaPublica, RolOpcion } from './usuarios.models';
 import {
-  FILTRO_CUENTAS_VACIO, administradoresActivos, filtrarCuentas, garantizarAdministrador, generarContrasena,
-  matrizPermisos, motivoNoCambiarRol, motivoNoDesactivar, motivoNoEliminar, normalizarCorreo, normalizarNombre,
-  ordenarCuentas, requisitosContrasena, resumirCuentas, sanitizarAlmacen, validarContrasena, validarCorreo,
-  validarFormulario, validarNombre,
+  FILTRO_CUENTAS_VACIO, enteroAleatorio, filtrarCuentas, generarContrasena, normalizarCorreo, normalizarNombre,
+  ordenarCuentas, requisitosContrasena, resumirCuentas, validarContrasena, validarCorreo, validarFormulario,
+  validarNombre,
 } from './usuarios';
 
 const AHORA = '2026-11-05T12:00:00.000Z';
 const cuenta = (p: Partial<CuentaPublica> & { id: number }): CuentaPublica => ({
-  nombre: `Persona ${p.id}`, correo: `p${p.id}@sivcr.go.cr`, rol: 'CONSULTOR_PUBLICO', activo: true,
-  creadoEn: AHORA, ultimoAcceso: null, ...p,
+  nombre: `Persona ${p.id}`, correo: `p${p.id}@sivcr.go.cr`, rol: 'CONSULTOR_PUBLICO', rolNombre: 'Consultor Público',
+  activo: true, creadoEn: AHORA, ...p,
 });
 
 describe('Gestión de usuarios (RF-9)', () => {
@@ -79,7 +76,7 @@ describe('Gestión de usuarios (RF-9)', () => {
 
   describe('validarFormulario', () => {
     const cuentas = [cuenta({ id: 1, correo: 'ana@sivcr.go.cr' })];
-    const valido = { nombre: 'Nueva Persona', correo: 'nueva@sivcr.go.cr', rol: 'ANALISTA_TRANSITO' as const, contrasena: 'Clave1234' };
+    const valido = { nombre: 'Nueva Persona', correo: 'nueva@sivcr.go.cr', rol: 'ANALISTA_TRANSITO', contrasena: 'Clave1234' };
 
     it('un formulario correcto no tiene errores', () => {
       expect(validarFormulario(valido, { cuentas })).toEqual({});
@@ -91,8 +88,8 @@ describe('Gestión de usuarios (RF-9)', () => {
       expect(validarFormulario({ ...valido, contrasena: '' }, { cuentas, idEditando: 1 })).toEqual({});
       expect(validarFormulario({ ...valido, contrasena: 'corta' }, { cuentas, idEditando: 1 }).contrasena).toBeDefined();
     });
-    it('reúne todos los errores a la vez', () => {
-      const e = validarFormulario({ nombre: '', correo: 'x', rol: 'SUPERUSUARIO' as never, contrasena: '' }, { cuentas });
+    it('reúne todos los errores a la vez (el rol que se acepta lo decide el servidor: aquí solo debe haber uno elegido)', () => {
+      const e = validarFormulario({ nombre: '', correo: 'x', rol: '', contrasena: '' }, { cuentas });
       expect(Object.keys(e).sort()).toEqual(['contrasena', 'correo', 'nombre', 'rol']);
     });
   });
@@ -126,89 +123,6 @@ describe('Gestión de usuarios (RF-9)', () => {
     });
   });
 
-  describe('proteger al último administrador', () => {
-    const admin1 = cuenta({ id: 1, rol: 'ADMIN' });
-    const admin2 = cuenta({ id: 2, rol: 'ADMIN' });
-    const analista = cuenta({ id: 3, rol: 'ANALISTA_TRANSITO' });
-
-    it('administradoresActivos ignora desactivados y otros roles', () => {
-      const lista = [admin1, { ...admin2, activo: false }, analista];
-      expect(administradoresActivos(lista).map((c) => c.id)).toEqual([1]);
-    });
-
-    describe('desactivar', () => {
-      it('nadie puede desactivarse a sí mismo', () => {
-        expect(motivoNoDesactivar(1, [admin1, admin2], 1)).toMatch(/propia cuenta/);
-      });
-      it('no se puede desactivar a la única persona administradora activa', () => {
-        expect(motivoNoDesactivar(1, [admin1, analista], 3)).toMatch(/única persona administradora/);
-      });
-      it('sí se puede si queda otra persona administradora activa', () => {
-        expect(motivoNoDesactivar(1, [admin1, admin2], 2)).toBeNull();
-      });
-      it('una segunda administradora ya desactivada no cuenta como respaldo', () => {
-        expect(motivoNoDesactivar(1, [admin1, { ...admin2, activo: false }], 3)).toMatch(/única/);
-      });
-      it('desactivar a quien no es administrador siempre se puede', () => {
-        expect(motivoNoDesactivar(3, [admin1, analista], 1)).toBeNull();
-      });
-      it('una cuenta que no existe o que ya está desactivada no es un problema', () => {
-        expect(motivoNoDesactivar(99, [admin1], 1)).toBeNull();
-        expect(motivoNoDesactivar(3, [admin1, { ...analista, activo: false }], 1)).toBeNull();
-      });
-    });
-
-    describe('eliminar', () => {
-      it('nadie puede eliminarse a sí mismo', () => {
-        expect(motivoNoEliminar(1, [admin1, admin2], 1)).toMatch(/propia cuenta/);
-      });
-      it('no se puede eliminar a la única persona administradora activa', () => {
-        expect(motivoNoEliminar(1, [admin1, analista], 3)).toMatch(/única/);
-      });
-      it('sí se puede eliminar a una administradora si queda otra activa', () => {
-        expect(motivoNoEliminar(2, [admin1, admin2], 1)).toBeNull();
-      });
-      it('se puede eliminar a una administradora ya desactivada aunque sea la «única» administradora', () => {
-        expect(motivoNoEliminar(2, [admin1, { ...admin2, activo: false }], 1)).toBeNull();
-      });
-      it('eliminar a un analista siempre se puede', () => {
-        expect(motivoNoEliminar(3, [admin1, analista], 1)).toBeNull();
-      });
-    });
-
-    describe('cambiar rol', () => {
-      it('nadie puede cambiarse su propio rol', () => {
-        expect(motivoNoCambiarRol(1, 'ANALISTA_TRANSITO', [admin1, admin2], 1)).toMatch(/propio rol/);
-      });
-      it('no se puede quitar el rol a la única persona administradora activa', () => {
-        expect(motivoNoCambiarRol(1, 'ANALISTA_TRANSITO', [admin1, analista], 3)).toMatch(/única/);
-      });
-      it('sí se puede si queda otra administradora activa', () => {
-        expect(motivoNoCambiarRol(1, 'CONSULTOR_PUBLICO', [admin1, admin2], 2)).toBeNull();
-      });
-      it('ascender a alguien a administrador siempre se puede', () => {
-        expect(motivoNoCambiarRol(3, 'ADMIN', [admin1, analista], 1)).toBeNull();
-      });
-      it('«cambiar» al mismo rol no es un cambio', () => {
-        expect(motivoNoCambiarRol(1, 'ADMIN', [admin1], 1)).toBeNull();
-      });
-    });
-
-    it('en cualquier secuencia permitida siempre queda al menos una administradora activa', () => {
-      // Se intentan todas las operaciones sobre un conjunto pequeño; solo se aplican las permitidas
-      let lista: CuentaPublica[] = [admin1, admin2, analista, cuenta({ id: 4, rol: 'ADMIN', activo: false })];
-      const actual = 1;
-      for (let paso = 0; paso < 40; paso++) {
-        const id = 1 + (paso % 4);
-        const op = paso % 3;
-        if (op === 0 && !motivoNoDesactivar(id, lista, actual)) lista = lista.map((c) => (c.id === id ? { ...c, activo: !c.activo } : c));
-        if (op === 1 && !motivoNoCambiarRol(id, 'CONSULTOR_PUBLICO', lista, actual)) lista = lista.map((c) => (c.id === id ? { ...c, rol: 'CONSULTOR_PUBLICO' } : c));
-        if (op === 2 && !motivoNoEliminar(id, lista, actual)) lista = lista.filter((c) => c.id !== id);
-        expect(administradoresActivos(lista).length).toBeGreaterThan(0);
-      }
-    });
-  });
-
   describe('buscar, ordenar y resumir', () => {
     const lista = [
       cuenta({ id: 1, nombre: 'José Núñez', correo: 'jose@sivcr.go.cr', rol: 'ADMIN' }),
@@ -236,107 +150,32 @@ describe('Gestión de usuarios (RF-9)', () => {
       expect(ordenarCuentas(orig).map((c) => c.nombre)).toEqual(['Ángel', 'Beatriz', 'Carlos']);
       expect(orig[0].nombre).toBe('Beatriz');
     });
-    it('el resumen cuenta activas por rol y desactivadas aparte', () => {
-      expect(resumirCuentas(lista)).toEqual({
+    it('el resumen cuenta activas por rol (en el orden que da el servidor) y desactivadas aparte', () => {
+      const roles: RolOpcion[] = [
+        { id: 'ADMIN', nombre: 'Administrador', descripcion: '', porDefecto: false },
+        { id: 'ANALISTA_TRANSITO', nombre: 'Analista de Tránsito', descripcion: '', porDefecto: false },
+        { id: 'CONSULTOR_PUBLICO', nombre: 'Consultor Público', descripcion: '', porDefecto: true },
+      ];
+      expect(resumirCuentas(lista, roles)).toEqual({
         total: 3, activas: 2, desactivadas: 1,
-        activasPorRol: { ADMIN: 1, ANALISTA_TRANSITO: 1, CONSULTOR_PUBLICO: 0 },
-      });
-      expect(resumirCuentas([]).total).toBe(0);
-    });
-  });
-
-  describe('matrizPermisos', () => {
-    const menu = [
-      { titulo: 'Análisis', items: [
-        { ruta: 'dashboard', etiqueta: 'Dashboard', roles: TODOS_LOS_ROLES },
-        { ruta: 'ingesta', etiqueta: 'Carga', roles: ['ADMIN', 'ANALISTA_TRANSITO'] as const },
-      ] },
-      { titulo: 'Administración', items: [{ ruta: 'usuarios', etiqueta: 'Usuarios', roles: ['ADMIN'] as const }] },
-    ];
-
-    it('una fila por pantalla, con sí/no para cada rol', () => {
-      const m = matrizPermisos(menu);
-      expect(m.map((f) => f.ruta)).toEqual(['dashboard', 'ingesta', 'usuarios']);
-      expect(m[0].porRol).toEqual({ ADMIN: true, ANALISTA_TRANSITO: true, CONSULTOR_PUBLICO: true });
-      expect(m[1].porRol).toEqual({ ADMIN: true, ANALISTA_TRANSITO: true, CONSULTOR_PUBLICO: false });
-      expect(m[2].porRol).toEqual({ ADMIN: true, ANALISTA_TRANSITO: false, CONSULTOR_PUBLICO: false });
-      expect(m[2].seccion).toBe('Administración');
-    });
-  });
-
-  describe('sanitizarAlmacen (lo guardado nunca es de fiar)', () => {
-    const buena = crearAlmacenInicial(AHORA).cuentas[0];
-
-    it('devuelve un almacén vacío y válido si lo guardado no es un objeto', () => {
-      for (const basura of [null, undefined, 42, 'x', [], true]) {
-        expect(sanitizarAlmacen(basura, AHORA)).toEqual({ version: 1, proximoId: 1, cuentas: [] });
-      }
-    });
-    it('conserva una cuenta correcta tal cual', () => {
-      const a = sanitizarAlmacen({ proximoId: 10, cuentas: [buena] }, AHORA);
-      expect(a.cuentas).toEqual([buena]);
-      expect(a.proximoId).toBe(10);
-    });
-    it('descarta cuentas con rol desconocido, hash inválido, id inválido o correo inválido', () => {
-      const a = sanitizarAlmacen({
-        cuentas: [
-          { ...buena, id: 2, correo: 'a@x.cr', rol: 'SUPERUSUARIO' },
-          { ...buena, id: 3, correo: 'b@x.cr', clave: 'Admin123' },
-          { ...buena, id: -4, correo: 'c@x.cr' },
-          { ...buena, id: 5.5, correo: 'd@x.cr' },
-          { ...buena, id: 6, correo: 'sin-arroba' },
-          { ...buena, id: 7, correo: 'e@x.cr', nombre: '' },
-          null, 7, 'x',
-          buena,
+        activasPorRol: [
+          { id: 'ADMIN', nombre: 'Administrador', activas: 1 },
+          { id: 'ANALISTA_TRANSITO', nombre: 'Analista de Tránsito', activas: 1 },
+          { id: 'CONSULTOR_PUBLICO', nombre: 'Consultor Público', activas: 0 },
         ],
-      }, AHORA);
-      expect(a.cuentas.map((c) => c.id)).toEqual([1]);
-    });
-    it('descarta ids y correos repetidos (gana la primera)', () => {
-      const a = sanitizarAlmacen({
-        cuentas: [buena, { ...buena, correo: 'otro@x.cr' }, { ...buena, id: 9, correo: buena.correo.toUpperCase() }],
-      }, AHORA);
-      expect(a.cuentas).toHaveLength(1);
-    });
-    it('«activo» solo es verdadero si está guardado exactamente como true', () => {
-      const a = sanitizarAlmacen({ cuentas: [{ ...buena, activo: 'true' }] }, AHORA);
-      expect(a.cuentas[0].activo).toBe(false);
-    });
-    it('el próximo id nunca queda por debajo de los ya usados, ni baja aunque se borre al último', () => {
-      expect(sanitizarAlmacen({ proximoId: 1, cuentas: [{ ...buena, id: 8 }] }, AHORA).proximoId).toBe(9);
-      expect(sanitizarAlmacen({ proximoId: 20, cuentas: [{ ...buena, id: 8 }] }, AHORA).proximoId).toBe(20);
-    });
-    it('limpia fechas inválidas y limita los textos', () => {
-      const a = sanitizarAlmacen({
-        cuentas: [{ ...buena, creadoEn: 'ayer', ultimoAcceso: 'nunca', nombre: 'A'.repeat(500) }],
-      }, AHORA);
-      expect(a.cuentas[0].creadoEn).toBe(AHORA);
-      expect(a.cuentas[0].ultimoAcceso).toBeNull();
-      expect(a.cuentas[0].nombre.length).toBeLessThanOrEqual(60);
+      });
+      expect(resumirCuentas([], roles).total).toBe(0);
+      expect(resumirCuentas(lista, []).activasPorRol).toEqual([]); // sin roles aún (no cargaron), no inventa ninguno
     });
   });
 
-  describe('garantizarAdministrador', () => {
-    const demo = adminDemo(AHORA);
-    const base = crearAlmacenInicial(AHORA);
-
-    it('si ya hay una administradora activa, no toca nada', () => {
-      const r = garantizarAdministrador(base, demo);
-      expect(r.restaurada).toBe(false);
-      expect(r.almacen).toBe(base);
-    });
-    it('si no queda ninguna activa, reactiva la cuenta de demostración', () => {
-      const sinAdmin = { ...base, cuentas: base.cuentas.map((c) => (c.rol === 'ADMIN' ? { ...c, activo: false } : c)) };
-      const r = garantizarAdministrador(sinAdmin, demo);
-      expect(r.restaurada).toBe(true);
-      expect(administradoresActivos(r.almacen.cuentas)).toHaveLength(1);
-      expect(r.almacen.cuentas.filter((c) => c.correo === demo.correo)).toHaveLength(1);
-    });
-    it('si el almacén quedó sin cuentas, agrega la de demostración y avanza el próximo id', () => {
-      const r = garantizarAdministrador({ version: 1, proximoId: 1, cuentas: [] }, demo);
-      expect(r.restaurada).toBe(true);
-      expect(r.almacen.cuentas).toEqual([demo]);
-      expect(r.almacen.proximoId).toBeGreaterThan(demo.id);
+  describe('enteroAleatorio', () => {
+    it('siempre cae dentro del rango pedido', () => {
+      for (let i = 0; i < 200; i++) {
+        const n = enteroAleatorio(7);
+        expect(n).toBeGreaterThanOrEqual(0);
+        expect(n).toBeLessThan(7);
+      }
     });
   });
 });

@@ -1,5 +1,6 @@
 package controller;
 
+import enums.Permission;
 import enums.ExportFormat;
 import java.util.Locale;
 import model.FilterCriteria;
@@ -21,11 +22,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Tabla de registros (HU 20) y su exportación (HU 21). Solo recibe, delega en FilterManager y ReportManager y responde.
- * Los roles se verifican aquí, en el servidor (supuesto: ADMIN y ANALISTA; ajustar si el SAD dice otra cosa).
+ * El permiso (registros.ver) se verifica aquí, en el servidor; qué roles lo tienen lo decide AccessPolicy.
  */
 @RestController
 @RequestMapping("/api/records")
-@PreAuthorize("hasAnyRole('ADMIN', 'ANALISTA')")
+@PreAuthorize("hasAuthority('" + Permission.Codes.REGISTROS_VER + "')")
 public class RecordsController {
 
     private final FilterManager filterManager;

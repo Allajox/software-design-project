@@ -1,5 +1,6 @@
 package controller;
 
+import enums.Permission;
 import model.FilterCriteria;
 import model.dto.DashboardCharts;
 import model.dto.DashboardFilters;
@@ -22,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Dashboard: tarjetas de KPI y gráficos (HU 9, 11 a 19). Solo recibe, delega en los managers y responde. Los roles se
- * verifican aquí, en el servidor: ADMIN y ANALISTA ven KPI y gráficos con filtros; el resumen público lo ve además el
+ * verifican aquí, en el servidor, por permiso: dashboard.ver da los KPI y gráficos con filtros; el resumen público (publico.ver) lo ve además el
  * CONSULTOR porque solo trae agregados nacionales de siniestros, sin personas.
  *
  * Hay dos formas de pedir lo mismo, con las mismas fórmulas: POST /kpis y /charts (StatsManager: filtros del SAD, un
@@ -34,7 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/api/dashboard")
-@PreAuthorize("hasAnyRole('ADMIN', 'ANALISTA')")
+@PreAuthorize("hasAuthority('" + Permission.Codes.DASHBOARD_VER + "')")
 public class DashboardController {
 
     private final IStatsManager estadisticas;
@@ -98,7 +99,7 @@ public class DashboardController {
 
     /** Agregados nacionales sin filtros del cliente ni datos de personas (HU 19). */
     @GetMapping("/public-summary")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ANALISTA', 'CONSULTOR')")
+    @PreAuthorize("hasAuthority('" + Permission.Codes.PUBLICO_VER + "')")
     public PublicSummary getResumenPublico() {
         return estadisticas.getPublicSummary();
     }

@@ -9,7 +9,7 @@ const MAX_URL = 80;
 
 /**
  * Página 404: la dirección no corresponde a ninguna pantalla. Ofrece volver y lista solo las
- * pantallas que el rol actual puede abrir (salen del mismo menú lateral).
+ * pantallas que la cuenta actual puede abrir (salen del mismo menú lateral).
  */
 @Component({
   selector: 'app-no-encontrada',
@@ -25,13 +25,13 @@ const MAX_URL = 80;
         </p>
 
         <div class="botones">
-          <a class="btn primario" routerLink="/dashboard">Ir al dashboard</a>
+          <a class="btn primario" routerLink="/">Ir al inicio</a>
           <button type="button" class="btn" (click)="volver()">Volver atrás</button>
         </div>
 
         @if (secciones().length) {
-          <nav class="disponibles" aria-label="Pantallas disponibles para su rol">
-            <h2>Pantallas disponibles para su rol</h2>
+          <nav class="disponibles" aria-label="Pantallas disponibles para su cuenta">
+            <h2>Pantallas disponibles para su cuenta</h2>
             <ul>
               @for (s of secciones(); track s.titulo) {
                 @for (item of s.items; track item.ruta) {
@@ -89,8 +89,8 @@ export class NoEncontradaComponent {
   });
 
   protected volver(): void {
-    // Si no hay a dónde volver (entró directo a la dirección), se va al dashboard
+    // Si no hay a dónde volver (entró directo a la dirección), se va al inicio de su cuenta
     if (window.history.length > 1) this.location.back();
-    else void this.router.navigateByUrl('/dashboard');
+    else void this.router.navigateByUrl('/');
   }
 }

@@ -27,7 +27,7 @@ interface ReporteAbierto {
 }
 
 /**
- * Carga de datos conectada al servidor (HU 1 a 5). Solo ADMIN: el servidor lo exige en cada petición; ocultar la
+ * Carga de datos conectada al servidor (HU 1 a 5). Requiere el permiso de ingesta: el servidor lo exige en cada petición; ocultar la
  * pantalla a los demás roles es solo comodidad. El archivo se envía completo y el SERVIDOR lo valida, lo normaliza y
  * lo guarda: los válidos y los incompletos se guardan (los incompletos no alimentan los KPI oficiales) y los
  * corruptos se descartan. La respuesta llega al terminar, con el resultado EXITOSA, PARCIAL o FALLIDA.
@@ -36,7 +36,7 @@ interface ReporteAbierto {
   selector: 'app-ingesta-api',
   imports: [IconComponent, RouterLink, PaginadorComponent],
   templateUrl: './ingesta-api.component.html',
-  styleUrls: ['../ingesta/ingesta.component.scss', './ingesta-api.component.scss'],
+  styleUrl: './ingesta-api.component.scss',
 })
 export class IngestaApiComponent implements OnInit {
   private readonly api = inject(IngestaApiService);

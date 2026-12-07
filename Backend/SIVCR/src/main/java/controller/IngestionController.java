@@ -1,5 +1,6 @@
 package controller;
 
+import enums.Permission;
 import enums.DataSource;
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,7 +24,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Ingesta y calidad de datos (HU 1 a 5). Solo recibe, delega en IngestionManager y responde.
- * Solo el rol ADMIN puede usarlo; la verificación se hace aquí, en el servidor.
+ * Exige el permiso ingesta.cargar; la verificación se hace aquí, en el servidor.
  *
  * El procesamiento es síncrono: la respuesta llega cuando termina la carga (COSEVI: ~93 000 filas) e incluye
  * el resultado (EXITOSA, PARCIAL o FALLIDA) y los conteos. Una carga FALLIDA por contenido del archivo
@@ -32,7 +33,7 @@ import org.springframework.web.multipart.MultipartFile;
  */
 @RestController
 @RequestMapping("/api/ingestion")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAuthority('" + Permission.Codes.INGESTA_CARGAR + "')")
 public class IngestionController {
 
     private final IngestionManager manager;

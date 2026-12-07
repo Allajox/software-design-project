@@ -2,7 +2,7 @@ import { httpResource } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { API_CONFIG } from '../../core/config/api.config';
-import { ROLES_DASHBOARD } from '../../core/config/roles.config';
+import { PERMISOS } from '../../core/config/permisos.config';
 import { AuthService } from '../../core/services/auth.service';
 import { ItemConteo } from '../../core/services/estadisticas.service';
 import { fmtEntero, fmtPct } from '../../shared/utils/formato';
@@ -96,7 +96,7 @@ export class PublicoComponent {
   private readonly router = inject(Router);
 
   protected readonly usuario = this.auth.usuario;
-  protected readonly tienePanel = computed(() => this.auth.tieneRol(ROLES_DASHBOARD));
+  protected readonly tienePanel = computed(() => this.auth.tiene(PERMISOS.menuVer) && this.auth.tiene(PERMISOS.dashboardVer));
 
   protected readonly recurso = httpResource<ResumenPublico>(() => `${API_CONFIG.baseUrl}/public/summary`);
 
